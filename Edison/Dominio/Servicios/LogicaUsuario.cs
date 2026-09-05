@@ -3,25 +3,18 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaUsuario
+public class LogicaUsuario(AdministradorDeUsuarios administrador)
 {
-    private readonly AdministradorDeUsuarios _administrador;
-
     public Usuario ElUsuarioEsValido(Usuario usuario)
     {
-        var usuarioEncontrado = _administrador
-            .ObtenerTodosLosUsuarios()
-            .FirstOrDefault(u => u.Nombre == usuario.Nombre 
-                                 && u.Contrasena == usuario.Contrasena );
+        var usuarioEncontrado = administrador.ObtenerUsuario(usuario.Nombre);
 
         if (usuarioEncontrado == null)
             throw new Exception("Usuario no encontrado.");
 
-        return !ValidarContraseña(usuario.Contrasena, usuarioEncontrado.Contrasena) ? throw new Exception("Contraseña incorrecta.") : usuarioEncontrado;
-    }
+        if (usuarioEncontrado.Contrasena != usuario.Contrasena)
+            throw new Exception("Contraseña incorrecta.");
 
-    private bool ValidarContraseña(string usuarioContrasena, string usuarioEncontradoContrasena)
-    {
-        return usuarioContrasena == usuarioEncontradoContrasena;
+        return usuarioEncontrado;
     }
 }

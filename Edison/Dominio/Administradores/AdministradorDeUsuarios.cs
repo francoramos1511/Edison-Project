@@ -2,40 +2,57 @@
 
 namespace Dominio.Administradores;
 
-public class AdministradorDeUsuarios(ContextoDb context)
+public class AdministradorDeUsuarios
 {
+    private readonly List<Usuario> _usuarios = new();
+    private readonly object _lock = new();
+
     public Usuario AgregarUsuario(Usuario usuario)
     {
-        context.Usuarios.Add(usuario);
-        context.SaveChanges();
+        lock (_lock)
+        {
+            _usuarios.Add(usuario);
+        }
         return usuario;
     }
 
-    public Usuario BorrarUsuario(string nombreDeUsuario)
+    public Usuario? BorrarUsuario(string nombreDeUsuario)
     {
-        var user = context.Usuarios.Find(nombreDeUsuario);
-        if (user == null) return user;
-        
-        context.Usuarios.Remove(user);
-        context.SaveChanges();
+        lock (_lock)
+        {
+            var usuario = _usuarios.FirstOrDefault(u => u.Nombre == nombreDeUsuario);
+            if (usuario == null) return null;
 
-        return user;
+            _usuarios.Remove(usuario);
+            return usuario;
+        }
     }
 
     public Usuario ModificarUsuario(Usuario usuario)
     {
-        context.Usuarios.Update(usuario);
-        context.SaveChanges();
+        lock (_lock)
+        {
+            var index = _usuarios.FindIndex(u => u.Nombre == usuario.Nombre);
+            if (index == -1) throw new Exception("Usuario no encontrado.");
+
+            _usuarios[index] = usuario;
+        }
         return usuario;
     }
 
     public List<Usuario> ObtenerTodosLosUsuarios()
     {
-        return context.Usuarios.ToList();
+        lock (_lock)
+        {
+            return new List<Usuario>(_usuarios);
+        }
     }
 
-    public Usuario ObtenerUsuario(string nombreDeUsuario)
+    public Usuario? ObtenerUsuario(string nombreDeUsuario)
     {
-        return context.Usuarios.Find(nombreDeUsuario);
+        lock (_lock)
+        {
+            return _usuarios.FirstOrDefault(u => u.Nombre == nombreDeUsuario);
+        }
     }
 }
