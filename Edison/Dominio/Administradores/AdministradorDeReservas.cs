@@ -65,10 +65,10 @@ public class AdministradorDeReservas
         return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo);
     }
 
-    public List<Reserva> ObtenerReservasDeModeloConfirmadasOPendientes(string nombreDeModelo)
+    public List<Reserva> ObtenerReservasDeModeloNoCanceladas(string nombreDeModelo)
     {
         return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo
-                                      && r.Estado is EstadoReserva.Confirmada or EstadoReserva.Pendiente);
+                                      && r.Estado is not EstadoReserva.Cancelada);
     }
 
     public List<Reserva> ObtenerReservasDeUsuario(string nombreDeUsuario)
