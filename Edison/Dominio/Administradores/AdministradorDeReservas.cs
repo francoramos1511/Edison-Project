@@ -68,7 +68,8 @@ public class AdministradorDeReservas
     public List<Reserva> ObtenerReservasDeModeloNoCanceladas(string nombreDeModelo)
     {
         return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo
-                                      && r.Estado is not EstadoReserva.Cancelada);
+                                      && r.Estado is not EstadoReserva.Cancelada
+                                      && r.ModeloReservado.disponible);
     }
 
     public List<Reserva> ObtenerReservasDeUsuario(string nombreDeUsuario)

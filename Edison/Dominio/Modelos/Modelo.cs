@@ -9,4 +9,5 @@ public class Modelo
     public DateTime FechaDeEntregaPrometida { get; set; }
     public int StockInicial { get; set; }
     public string? Imagen { get; set; }
+    public bool disponible { get; set; }
 }

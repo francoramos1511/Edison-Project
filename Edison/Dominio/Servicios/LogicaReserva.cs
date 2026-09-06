@@ -23,6 +23,10 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
         else
             reserva.Estado = EstadoReserva.Confirmada;
         
+        reservasDelModelo = administradorDeReservas.ObtenerReservasDeModeloNoCanceladas(modeloAReservar.Nombre);
+        if (modeloAReservar.StockInicial <= reservasDelModelo.Count)
+            modeloAReservar.disponible = false;
+        
         return administradorDeReservas.ModificarReserva(reserva);
     }
 
