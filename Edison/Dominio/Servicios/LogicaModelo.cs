@@ -46,6 +46,26 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         }
     }
 
+    public DetalleModelo ConsultarModelo(string nombreModelo)
+    {
+        lock (_lock)
+        {
+            var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            if (modelo == null)
+                throw new Exception("Modelo no encontrado.");
+
+            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+            var unidadesReservadas = reservasActivas.Count;
+
+            return new DetalleModelo
+            {
+                Modelo = modelo,
+                UnidadesReservadas = unidadesReservadas,
+                UnidadesDisponibles = Math.Max(0, modelo.StockInicial - unidadesReservadas)
+            };
+        }
+    }
+
     public Modelo EliminarModelo(Usuario solicitante, string nombreModelo)
     {
         lock (_lock)
