@@ -62,18 +62,26 @@ public class AdministradorDeReservas
 
     public List<Reserva> ObtenerReservasDeModelo(string nombreDeModelo)
     {
-        return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo);
+        lock (_lock)
+        {
+            return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo);
+        }
     }
 
-    public List<Reserva> ObtenerReservasDeModeloNoCanceladas(string nombreDeModelo)
+    public List<Reserva> ObtenerReservasActivasDeModelo(string nombreDeModelo)
     {
-        return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo
-                                      && r.Estado is not EstadoReserva.Cancelada
-                                      && r.ModeloReservado.disponible);
+        lock (_lock)
+        {
+            return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo
+                                          && (r.Estado == EstadoReserva.Pendiente || r.Estado == EstadoReserva.Confirmada));
+        }
     }
 
     public List<Reserva> ObtenerReservasDeUsuario(string nombreDeUsuario)
     {
-        return _reservas.FindAll(r => r.UsuarioQueReservo.Nombre == nombreDeUsuario);
+        lock (_lock)
+        {
+            return _reservas.FindAll(r => r.UsuarioQueReservo.Nombre == nombreDeUsuario);
+        }
     }
 }
