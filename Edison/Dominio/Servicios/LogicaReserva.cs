@@ -36,6 +36,9 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Logi
             modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
         }
 
+        if (reserva.Estado == EstadoReserva.Confirmada)
+            logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.CompraRealizada, modeloAReservar.Nombre);
+
         return reserva;
     }
 
