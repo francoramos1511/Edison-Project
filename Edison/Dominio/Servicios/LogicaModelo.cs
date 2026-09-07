@@ -44,7 +44,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
             modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
 
-            return administradorDeModelos.ModificarModelo(modeloModificado);
+            var modeloActualizado = administradorDeModelos.ModificarModelo(modeloModificado);
+            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloModificado, modeloModificado.Nombre);
+            return modeloActualizado;
         }
     }
 
