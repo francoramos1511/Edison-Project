@@ -3,7 +3,7 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas)
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
 {
     private readonly object _lock = new();
 
@@ -17,7 +17,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modelo.UsuarioQueLoCreo = creador;
             modelo.disponible = true;
 
-            return administradorDeModelos.AgregarModelo(modelo);
+            var modeloCreado = administradorDeModelos.AgregarModelo(modelo);
+            logicaHistorial.RegistrarAccion(creador, TipoDeAccion.ModeloCreado, modelo.Nombre);
+            return modeloCreado;
         }
     }
 
