@@ -37,4 +37,20 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
 
         return administradorDeModelos.ModificarModelo(modeloModificado);
     }
+
+    public Modelo EliminarModelo(Usuario solicitante, string nombreModelo)
+    {
+        var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+        if (modelo == null)
+            throw new Exception("Modelo no encontrado.");
+
+        if (modelo.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
+            throw new Exception("Solo el usuario que creó el modelo puede eliminarlo.");
+
+        var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+        if (reservasActivas.Count > 0)
+            throw new Exception("No se puede eliminar un modelo con reservas activas.");
+
+        return administradorDeModelos.BorrarModelo(nombreModelo)!;
+    }
 }
