@@ -72,6 +72,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Logi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
+        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
+
         return reserva;
     }
 }
