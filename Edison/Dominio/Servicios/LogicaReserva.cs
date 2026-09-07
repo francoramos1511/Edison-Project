@@ -3,7 +3,7 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
+public class LogicaReserva(AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
 {
     private readonly object _lockDecision = new();
     private int tiempoDeEspera = 5;
@@ -19,6 +19,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
             Estado = EstadoReserva.Pendiente
         };
         reserva = administradorDeReservas.AgregarReserva(reserva);
+        logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
 
         Thread.Sleep(tiempoDeEspera * 1000);
 
