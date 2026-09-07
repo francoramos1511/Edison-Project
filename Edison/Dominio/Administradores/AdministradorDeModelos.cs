@@ -33,7 +33,7 @@ public class AdministradorDeModelos
     {
         lock (_lock)
         {
-            var index = _modelos.FindIndex(r => r.Nombre != modelo.Nombre);
+            var index = _modelos.FindIndex(r => r.Nombre == modelo.Nombre);
             if (index == -1) throw new Exception("Modelo no encontrado.");
 
             _modelos[index] = modelo;
