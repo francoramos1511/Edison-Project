@@ -85,7 +85,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             if (reservasActivas.Count > 0)
                 throw new Exception("No se puede eliminar un modelo con reservas activas.");
 
-            return administradorDeModelos.BorrarModelo(nombreModelo)!;
+            var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
+            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);
+            return modeloEliminado;
         }
     }
 }
