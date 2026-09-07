@@ -1,0 +1,67 @@
+using Dominio.Administradores;
+using Dominio.Modelos;
+
+namespace Dominio.Servicios;
+
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas)
+{
+    private readonly object _lock = new();
+
+    public Modelo AgregarModelo(Usuario creador, Modelo modelo)
+    {
+        lock (_lock)
+        {
+            if (administradorDeModelos.ObtenerModelo(modelo.Nombre) != null)
+                throw new Exception("Ya existe un modelo con ese nombre.");
+
+            modelo.UsuarioQueLoCreo = creador;
+            modelo.disponible = true;
+
+            return administradorDeModelos.AgregarModelo(modelo);
+        }
+    }
+
+    public Modelo ModificarModelo(Usuario solicitante, Modelo modeloModificado)
+    {
+        lock (_lock)
+        {
+            var modeloActual = administradorDeModelos.ObtenerModelo(modeloModificado.Nombre);
+            if (modeloActual == null)
+                throw new Exception("Modelo no encontrado.");
+
+            if (modeloActual.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
+                throw new Exception("Solo el usuario que creó el modelo puede modificarlo.");
+
+            if (!modeloActual.disponible)
+                throw new Exception("No se puede modificar un modelo sin unidades disponibles.");
+
+            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
+            if (modeloModificado.StockInicial != modeloActual.StockInicial && modeloModificado.StockInicial <= reservasActivas.Count)
+                throw new Exception("El stock debe ser mayor a la cantidad de reservas existentes.");
+
+            modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
+            modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
+
+            return administradorDeModelos.ModificarModelo(modeloModificado);
+        }
+    }
+
+    public Modelo EliminarModelo(Usuario solicitante, string nombreModelo)
+    {
+        lock (_lock)
+        {
+            var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            if (modelo == null)
+                throw new Exception("Modelo no encontrado.");
+
+            if (modelo.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
+                throw new Exception("Solo el usuario que creó el modelo puede eliminarlo.");
+
+            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+            if (reservasActivas.Count > 0)
+                throw new Exception("No se puede eliminar un modelo con reservas activas.");
+
+            return administradorDeModelos.BorrarModelo(nombreModelo)!;
+        }
+    }
+}

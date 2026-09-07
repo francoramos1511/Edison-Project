@@ -5,6 +5,19 @@ namespace Dominio.Servicios;
 
 public class LogicaUsuario(AdministradorDeUsuarios administrador)
 {
+    private readonly object _lock = new();
+
+    public Usuario CrearCuenta(Usuario usuario)
+    {
+        lock (_lock)
+        {
+            if (administrador.ObtenerUsuario(usuario.Nombre) != null)
+                throw new Exception("Ya existe un usuario con ese nombre.");
+
+            return administrador.AgregarUsuario(usuario);
+        }
+    }
+
     public Usuario ElUsuarioEsValido(Usuario usuario)
     {
         var usuarioEncontrado = administrador.ObtenerUsuario(usuario.Nombre);
