@@ -26,9 +26,10 @@ public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario
 
     public Usuario ElUsuarioEstaValidado(string llave)
     {
-        if (!LaLlaveEsCorrecta(llave))
+        var usuario = administradorSesion.ObtenerUsuario(llave);
+        if (usuario == null)
             throw new Exception("La sesión no existe.");
 
-        return administradorSesion.ObtenerUsuario(llave)!;
+        return usuario;
     }
 }
