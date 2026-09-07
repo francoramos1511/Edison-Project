@@ -1,0 +1,68 @@
+using Dominio.Administradores;
+using Dominio.Modelos;
+
+namespace Dominio.Servicios;
+
+public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
+{
+    private readonly object _lockDecision = new();
+    private int tiempoDeEspera = 5;
+
+    public Reserva SolicitarReserva(Usuario usuarioQueReservo, Modelo modeloAReservar)
+    {
+        Reserva reserva = new Reserva
+        {
+            UsuarioQueReservo = usuarioQueReservo,
+            ModeloReservado = modeloAReservar,
+            FechaCreacion = DateTime.Now,
+            FechaUltimaActualizacion = DateTime.Now,
+            Estado = EstadoReserva.Pendiente
+        };
+        reserva = administradorDeReservas.AgregarReserva(reserva);
+
+        Thread.Sleep(tiempoDeEspera * 1000);
+
+        lock (_lockDecision)
+        {
+            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
+            reserva.Estado = modeloAReservar.StockInicial <= reservasActivas.Count
+                ? EstadoReserva.Rechazada
+                : EstadoReserva.Confirmada;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            reserva = administradorDeReservas.ModificarReserva(reserva);
+
+            reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
+            modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
+        }
+
+        return reserva;
+    }
+
+    public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
+    {
+        tiempoDeEspera = nuevoTiempoDeEspera;
+    }
+
+    public Reserva CancelarReserva(int idReserva)
+    {
+        Reserva? reserva = administradorDeReservas.ObtenerReserva(idReserva);
+        if (reserva == null)
+            throw new Exception("No se ha encontrado la reserva.");
+        if (reserva.Estado == EstadoReserva.Rechazada)
+            throw new Exception("La reserva fue rechazada, no es posible cancelarla.");
+        if (reserva.Estado == EstadoReserva.Cancelada)
+            throw new Exception("La reserva ya fue cancelada.");
+
+        lock (_lockDecision)
+        {
+            reserva.Estado = EstadoReserva.Cancelada;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            reserva = administradorDeReservas.ModificarReserva(reserva);
+
+            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
+            reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
+        }
+
+        return reserva;
+    }
+}
