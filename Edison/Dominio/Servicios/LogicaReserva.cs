@@ -38,6 +38,11 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
         return reserva;
     }
 
+    public List<Reserva> ConsultarReservasDeUsuario(Usuario usuario)
+    {
+        return administradorDeReservas.ObtenerReservasDeUsuario(usuario.Nombre);
+    }
+
     public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
     {
         tiempoDeEspera = nuevoTiempoDeEspera;
