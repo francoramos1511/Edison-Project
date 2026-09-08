@@ -3,7 +3,7 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
+public class LogicaReserva(AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
 {
     private readonly object _lockDecision = new();
     private int tiempoDeEspera = 5;
@@ -19,6 +19,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
             Estado = EstadoReserva.Pendiente
         };
         reserva = administradorDeReservas.AgregarReserva(reserva);
+        logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
 
         Thread.Sleep(tiempoDeEspera * 1000);
 
@@ -35,7 +36,15 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
             modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
         }
 
+        if (reserva.Estado == EstadoReserva.Confirmada)
+            logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.CompraRealizada, modeloAReservar.Nombre);
+
         return reserva;
+    }
+
+    public List<Reserva> ConsultarReservasDeUsuario(Usuario usuario)
+    {
+        return administradorDeReservas.ObtenerReservasDeUsuario(usuario.Nombre);
     }
 
     public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
@@ -62,6 +71,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas)
             List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
+
+        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
 
         return reserva;
     }

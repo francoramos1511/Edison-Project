@@ -3,12 +3,14 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario logicaUsuario)
+public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario logicaUsuario, LogicaHistorial logicaHistorial)
 {
     public Sesion IniciarSesion(Usuario usuario)
     {
         var usuarioValidado = logicaUsuario.ElUsuarioEsValido(usuario);
-        return administradorSesion.IniciarSesion(usuarioValidado);
+        var sesion = administradorSesion.IniciarSesion(usuarioValidado);
+        logicaHistorial.RegistrarAccion(usuarioValidado, TipoDeAccion.InicioDeSesion);
+        return sesion;
     }
 
     public void CerrarSesion(string llave)

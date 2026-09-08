@@ -3,7 +3,7 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas)
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
 {
     private readonly object _lock = new();
 
@@ -17,7 +17,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modelo.UsuarioQueLoCreo = creador;
             modelo.disponible = true;
 
-            return administradorDeModelos.AgregarModelo(modelo);
+            var modeloCreado = administradorDeModelos.AgregarModelo(modelo);
+            logicaHistorial.RegistrarAccion(creador, TipoDeAccion.ModeloCreado, modelo.Nombre);
+            return modeloCreado;
         }
     }
 
@@ -42,7 +44,29 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
             modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
 
-            return administradorDeModelos.ModificarModelo(modeloModificado);
+            var modeloActualizado = administradorDeModelos.ModificarModelo(modeloModificado);
+            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloModificado, modeloModificado.Nombre);
+            return modeloActualizado;
+        }
+    }
+
+    public DetalleModelo ConsultarModelo(string nombreModelo)
+    {
+        lock (_lock)
+        {
+            var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            if (modelo == null)
+                throw new Exception("Modelo no encontrado.");
+
+            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+            var unidadesReservadas = reservasActivas.Count;
+
+            return new DetalleModelo
+            {
+                Modelo = modelo,
+                UnidadesReservadas = unidadesReservadas,
+                UnidadesDisponibles = Math.Max(0, modelo.StockInicial - unidadesReservadas)
+            };
         }
     }
 
@@ -61,7 +85,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             if (reservasActivas.Count > 0)
                 throw new Exception("No se puede eliminar un modelo con reservas activas.");
 
-            return administradorDeModelos.BorrarModelo(nombreModelo)!;
+            var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
+            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);
+            return modeloEliminado;
         }
     }
 }
