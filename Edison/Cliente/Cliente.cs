@@ -7,8 +7,8 @@ namespace Cliente;
 
 class Cliente
 {
-    private static readonly SettingsManager settingsManager = new SettingsManager(); 
-    
+    private static readonly SettingsManager settingsManager = new SettingsManager();
+
     static void Main(string[] args)
     {
         Console.WriteLine(@"                                  _.-=""-    _
@@ -33,36 +33,217 @@ class Cliente
 
         IPAddress ipCliente = IPAddress.Parse(settingsManager.LeerConfig(ClienteConfig.ClaveIpCliente));
         int puertoCliente = int.Parse(settingsManager.LeerConfig(ClienteConfig.ClavePuertoCliente));
-        
+
         Socket socketCliente = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         IPEndPoint localEndPoint = new IPEndPoint(ipCliente, puertoCliente);
         socketCliente.Bind(localEndPoint);
-        
+
         IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
         int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
-        
+
         IPEndPoint endPointRemoto = new IPEndPoint(ipServidor, puertoServidor);
-        socketCliente.Connect(endPointRemoto);
-        
-        
+        try
+        {
+            socketCliente.Connect(endPointRemoto);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("No se pudo conectar al servidor. ¡Oh no!");
+            return;
+        }
+
         Console.WriteLine("¡Conexión al servidor exitosa!");
-        Console.WriteLine(@"
-¿Que deseas hacer?
-    1 - Iniciar Sesión
-    2 - Crear Usuario");
-        
+
         NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
 
         bool salir = false;
         while (!salir)
         {
-            Console.Write("Ingrese acción o ruta: ");
-            string mensaje = Console.ReadLine();
-            
-            FileInfo info = new FileInfo(mensaje);
+            ImprimirMenu();
+
+            string? comandoString = Console.ReadLine();
+            int numeroComando;
+
+            try
+            {
+                numeroComando = int.Parse(comandoString!) - 1;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine("Comando no encontrado, por fávor intente de nuevo");
+                throw;
+            }
+
+            Comando comando = (Comando)numeroComando;
+            if (comando == Comando.Salir)
+                break;
+
+
+            byte[] tipoMensaje = Encoding.UTF8.GetBytes(Protocolo.Solicitud);
+            string comandoStringDatos = numeroComando.ToString("D2");
+            byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
+
+            try
+            {
+                ndh.EnviarMensaje(tipoMensaje);
+                ndh.EnviarMensaje(bufferComando);
+            }
+            catch (Exception e)
+            {
+                salir = true;
+                break;
+            }
+
+            switch (comando)
+            {
+                case Comando.Registrar:
+                    salir = !Registrar(ndh);
+                    break;
+                case Comando.IniciarSesion:
+                    salir = !IniciarSesion(ndh);
+                    break;
+                case Comando.EnviarArchivo:
+                    salir = !EnviarArchivo(ndh);
+                    break;
+                default:
+                    Console.WriteLine("Opción inválida");
+                    break;
+            }
+        }
+
+        Console.WriteLine("Cerrando sesión... ¡nos vemos!");
+        ndh.Desconectar();
+    }
+
+    static void ImprimirMenu()
+    {
+        Console.WriteLine("MENÚ DE OPCIONES");
+        Console.WriteLine("1. Registrarse");
+        Console.WriteLine("2. Iniciar sesión");
+        Console.WriteLine("3. Enviar archivo");
+        Console.WriteLine("4. Salir");
+        Console.Write("Seleccione una opción: ");
+    }
+
+    internal static bool Registrar(NetworkDataHelper ndh)
+    {
+        Console.Write("Escriba el nombre de usuario: ");
+        string? nombreUsuario = Console.ReadLine();
+        if (string.IsNullOrEmpty(nombreUsuario))
+        {
+            Console.WriteLine("El nombre de usuario no puede estar vacio.");
+        }
+
+        Console.Write("Escriba la contraseña: ");
+        string? contrasena = Console.ReadLine();
+        if (string.IsNullOrEmpty(contrasena))
+        {
+            Console.WriteLine("La contraseña de usuario no puede estar vacia.");
+        }
+
+        string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
+        byte[] datosComando = Encoding.UTF8.GetBytes(usuarioYContrasena);
+        int largoDatosComando = datosComando.Length;
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(largoDatosComando);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            byte[] resultado = ndh.RecibirMensaje(1);
+            bool registrado = BitConverter.ToBoolean(resultado);
+
+            if (registrado)
+            {
+                Console.WriteLine($@"Usuario registrado correctamente, bienvenido ¡{nombreUsuario}!");
+            }
+            else
+            {
+                Console.WriteLine("Lo sentimos, el nombre de usuario ya existe.");
+                Console.WriteLine("Intenta nuevamente con uno nuevo.");
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool IniciarSesion(NetworkDataHelper ndh)
+    {
+        Console.Write("Escriba el nombre de usuario: ");
+        string? nombreUsuario = Console.ReadLine();
+        if (string.IsNullOrEmpty(nombreUsuario))
+        {
+            Console.WriteLine("El nombre de usuario no puede estar vacio.");
+        }
+
+        Console.Write("Escriba la contraseña: ");
+        string? contrasena = Console.ReadLine();
+        if (string.IsNullOrEmpty(contrasena))
+        {
+            Console.WriteLine("La contraseña de usuario no puede estar vacia.");
+        }
+
+        string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
+        byte[] datosComando = Encoding.UTF8.GetBytes(usuarioYContrasena);
+        int largoDatosComando = datosComando.Length;
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(largoDatosComando);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            byte[] resultado = ndh.RecibirMensaje(1);
+            bool sesionIniciada = BitConverter.ToBoolean(resultado);
+
+            if (sesionIniciada)
+            {
+                Console.WriteLine($"Sesión iniciada. ¡Bienvenido {nombreUsuario}");
+            }
+            else
+            {
+                Console.WriteLine("Lo sentimos, no se pudo iniciar sesión. Por favor intenta de nuevo.");
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+
+    internal static bool EnviarArchivo(NetworkDataHelper ndh)
+    {
+        try
+        {
+            Console.Write("Ingrese ruta del archivo: ");
+            string rutaArchivo = Console.ReadLine();
+            if (rutaArchivo == null)
+            {
+                Console.WriteLine("La ruta no puede estar vacia.");
+                return true;
+            }
+
+            rutaArchivo = rutaArchivo.Trim().Trim('"');
+
+            FileInfo info = new FileInfo(rutaArchivo);
+            if (!info.Exists)
+            {
+                Console.WriteLine("No encontramos el archivo. Por favor intenta nuevamente");
+                return true;
+            }
+
             string nombreArchivo = info.Name;
-            
-            
+
             Byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
             int largoMensaje = bufferMensaje.Length;
             byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
@@ -75,17 +256,17 @@ class Cliente
             long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
             long desplazamiento = 0;
             long parteActual = 1;
-            
+
             ndh.EnviarMensaje(bufferLargoArchivo);
 
-            using (FileStreamHelper fsh = new FileStreamHelper(mensaje, FileMode.Open, FileAccess.Read))
+            using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
             {
                 while (desplazamiento < largoArchivo)
                 {
                     int largoParte = parteActual == numPartes
                         ? (int)(largoArchivo - desplazamiento)
                         : Protocolo.MaxLargoParteArchivo;
-                    Console.WriteLine($"Enviando segmente #{parteActual}/{numPartes} de largo {largoParte}");
+                    Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
                     byte[] buffer = fsh.Leer(largoParte);
                     ndh.EnviarMensaje(buffer);
 
@@ -94,21 +275,13 @@ class Cliente
                 }
             }
 
-            /*
-            if (mensaje == "salir")
-                salir = true;
-
-            Byte[] bufferMensaje = Encoding.UTF8.GetBytes(mensaje);
-
-            int largoMensaje = bufferMensaje.Length;
-            byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
-
-            ndh.EnviarMensaje(bufferLargoMensaje);
-            ndh.EnviarMensaje(bufferMensaje);
-
-            Console.WriteLine($"Mensaje enviado: {mensaje}");*/
+            Console.WriteLine("¡Se envió el archivo correctamente!");
+            return true;
         }
-
-        ndh.Desconectar();
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
     }
 }

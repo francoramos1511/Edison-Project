@@ -2,7 +2,11 @@
 
 public class Protocolo
 {
-    public const int MaxLargoParteArchivo = 1024; //32768; //32K
+    public const int LargoTipoMensaje = 3;
+    public const int LargoComando = 2;
+    public const string Solicitud = "REQ";
+    public const string Respuesta = "RES";
+    public const int MaxLargoParteArchivo = 1024; //1K
     public const int LargoDeLargoNombreArchivo = sizeof(int);
     public const int LargoDeLargoArchivo = sizeof(long);
 
@@ -11,4 +15,12 @@ public class Protocolo
         long numPartes = largoArchivo / MaxLargoParteArchivo;
         return numPartes * MaxLargoParteArchivo == largoArchivo ? numPartes : numPartes + 1;
     }
+}
+
+public enum Comando
+{
+    Registrar,
+    IniciarSesion,
+    EnviarArchivo,
+    Salir
 }

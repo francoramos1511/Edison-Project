@@ -7,28 +7,29 @@ public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario
 {
     public Sesion IniciarSesion(Usuario usuario)
     {
-        var usuarioValidado = logicaUsuario.ElUsuarioEsValido(usuario);
-        var sesion = administradorSesion.IniciarSesion(usuarioValidado);
+        Usuario usuarioValidado = logicaUsuario.ElUsuarioEsValido(usuario);
+        Sesion sesion = administradorSesion.IniciarSesion(usuarioValidado);
+        
         logicaHistorial.RegistrarAccion(usuarioValidado, TipoDeAccion.InicioDeSesion);
         return sesion;
     }
 
-    public void CerrarSesion(string llave)
+    public void CerrarSesion(int id)
     {
-        if (!LaLlaveEsCorrecta(llave))
+        if (!LaIdEsCorrecta(id))
             throw new Exception("La sesión no existe.");
 
-        administradorSesion.CerrarSesion(llave);
+        administradorSesion.CerrarSesion(id);
     }
 
-    public bool LaLlaveEsCorrecta(string llave)
+    public bool LaIdEsCorrecta(int id)
     {
-        return administradorSesion.ExisteSesion(llave);
+        return administradorSesion.ExisteSesion(id);
     }
 
-    public Usuario ElUsuarioEstaValidado(string llave)
+    public Usuario ElUsuarioEstaValidado(int id)
     {
-        var usuario = administradorSesion.ObtenerUsuario(llave);
+        var usuario = administradorSesion.ObtenerUsuario(id);
         if (usuario == null)
             throw new Exception("La sesión no existe.");
 

@@ -12,10 +12,9 @@ public class AdministradorSesion
     {
         lock (_lock)
         {
-            var sesion = new Sesion
+            var sesion = UsuarioYaInicioSesion(usuario) ?? new Sesion
             {
                 Id = _siguienteId++,
-                Llave = Guid.NewGuid().ToString(),
                 UsuarioQueInicioSesion = usuario
             };
             _sesiones.Add(sesion);
@@ -23,29 +22,37 @@ public class AdministradorSesion
         }
     }
 
-    public void CerrarSesion(string llave)
+    public void CerrarSesion(int id)
     {
         lock (_lock)
         {
-            var sesion = _sesiones.FirstOrDefault(s => s.Llave == llave);
+            var sesion = _sesiones.FirstOrDefault(s => s.Id == id);
             if (sesion != null)
                 _sesiones.Remove(sesion);
         }
     }
 
-    public bool ExisteSesion(string llave)
+    public bool ExisteSesion(int id)
     {
         lock (_lock)
         {
-            return _sesiones.Any(s => s.Llave == llave);
+            return _sesiones.Any(s => s.Id == id);
         }
     }
 
-    public Usuario? ObtenerUsuario(string llave)
+    public Sesion? UsuarioYaInicioSesion(Usuario usuario)
     {
         lock (_lock)
         {
-            return _sesiones.FirstOrDefault(s => s.Llave == llave)?.UsuarioQueInicioSesion;
+            return _sesiones.FirstOrDefault(s => s.UsuarioQueInicioSesion == usuario);
+        }
+    }
+
+    public Usuario? ObtenerUsuario(int id)
+    {
+        lock (_lock)
+        {
+            return _sesiones.FirstOrDefault(s => s.Id == id)?.UsuarioQueInicioSesion;
         }
     }
 }

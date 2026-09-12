@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Common;
 using Dominio.Administradores;
+using Dominio.Modelos;
 using Dominio.Servicios;
 
 namespace Servidor;
@@ -10,12 +11,24 @@ namespace Servidor;
 class Servidor
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
+    private static readonly int maxClientesPermitidos = 6;
+    private static readonly object lockHilosClientes = new object();
+    private static int clientesConectados = 0;
+    private static readonly object lockUsuarios = new object();
+
+
+    private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
+    private static AdministradorSesion administradorSesion = new AdministradorSesion();
+    private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
+    private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
+    private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
+    private static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
     static void Main(string[] args)
     {
         Console.WriteLine("¡Empezando servidor!");
 
-        Socket socektServidor = new Socket(
+        Socket socketServidor = new Socket(
             AddressFamily.InterNetwork,
             SocketType.Stream,
             ProtocolType.Tcp
@@ -26,115 +39,187 @@ class Servidor
 
         IPEndPoint localEndPoint = new IPEndPoint(ipServidor, puertoServidor);
 
-        socektServidor.Bind(localEndPoint);
-        socektServidor.Listen(6);
+        socketServidor.Bind(localEndPoint);
+        socketServidor.Listen(6);
 
-        AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
-        AdministradorSesion administradorSesion = new AdministradorSesion();
-        AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
-        LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
-        LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-        LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
+        Console.WriteLine("Esperando a que se conecten clientes...");
 
-        int clientesConectados = 0;
-        while (true)
+        while (clientesConectados < maxClientesPermitidos)
         {
-            Socket socketCliente = socektServidor.Accept();
+            Socket socketCliente = socketServidor.Accept();
 
-            clientesConectados++;
+            lock (lockHilosClientes)
+                clientesConectados++;
+
+
             int clienteId = clientesConectados;
-
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
         }
+
+        socketServidor.Close();
     }
 
     static void ManejarCliente(Socket socketCliente, int clienteId)
     {
         Console.WriteLine($"Se conectó el cliente {clienteId}, yaay");
-
         NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
-
         bool clienteConectado = true;
+
         do
         {
             try
             {
-                byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoNombreArchivo);
-                int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
+                byte[] bufferTipoMensaje = ndh.RecibirMensaje(Protocolo.LargoTipoMensaje);
 
-                byte[] bufferNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
-                string nombreArchivo = Encoding.UTF8.GetString(bufferNombreArchivo);
+                byte[] bufferComando = ndh.RecibirMensaje(Protocolo.LargoComando);
+                string comandoString = Encoding.UTF8.GetString(bufferComando);
+                Comando comando = (Comando)int.Parse(comandoString);
 
-                byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
-                long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
+                byte[] bufferLargoDatosComando = ndh.RecibirMensaje(sizeof(int));
+                int largoDatosComando = BitConverter.ToInt32(bufferLargoDatosComando);
+                byte[] datosComando = ndh.RecibirMensaje(largoDatosComando);
 
-                long desplazamiento = 0;
-                long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
-                long parteActual = 1;
-
-                try
+                switch (comando)
                 {
-                    using (FileStreamHelper fsh = new FileStreamHelper(
-                               nombreArchivo,
-                               FileMode.Create,
-                               FileAccess.Write))
-                    {
-                        while (desplazamiento < largoArchivo)
-                        {
-                            int largoParte = parteActual == numPartes
-                                ? (int)(largoArchivo - desplazamiento)
-                                : Protocolo.MaxLargoParteArchivo;
-
-                            Console.WriteLine(
-                                $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
-
-                            byte[] buffer = ndh.RecibirMensaje(largoParte);
-                            fsh.Escribir(buffer);
-
-                            desplazamiento += largoParte;
-                            parteActual++;
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
-                    File.Delete(nombreArchivo);
-                }
-
-                Console.WriteLine("Se recibió el archivo");
-
-                /*
-                byte[] bufferLargoMensaje = ndh.RecibirMensaje(sizeof(int));
-                if(!clienteConectado) continue;
-
-                int largoMensaje = BitConverter.ToInt32(bufferLargoMensaje);
-                byte[] bufferMensaje = ndh.RecibirMensaje(largoMensaje);
-
-                string mensaje = Encoding.UTF8.GetString(bufferMensaje);
-                if (mensaje == "") continue;
-                Console.WriteLine($"El cliente {clienteId} envió el mensaje: {mensaje}");
-
-                switch (mensaje)
-                {
-                    case "1":
-                        Console.WriteLine($"Comenzando logica de inicio de Sesión");
+                    case Comando.Registrar:
+                        Registrar(ndh, datosComando);
                         break;
-                    case "2":
-                        Console.WriteLine($"Comenzando logica de registro de Usuario");
-
+                    case Comando.IniciarSesion:
+                        IniciarSesion(ndh, datosComando);
                         break;
-                }*/
+                    case Comando.EnviarArchivo:
+                        RecibirArchivo(ndh, datosComando, "test");
+                        break;
+                    default:
+                        break;
+                }
             }
             catch (SocketException exception)
             {
                 clienteConectado = false;
-                continue;
+            }
+            catch (Exception)
+            {
+                Console.WriteLine($"El cliente #{clienteId} envió datos malformados");
+                clienteConectado = false;
             }
         } while (clienteConectado);
 
         Console.WriteLine($"El cliente {clienteId} dijo chauchas");
         ndh.Desconectar();
+
+        lock (lockHilosClientes)
+        {
+            clientesConectados--;
+        }
+    }
+
+    static void Registrar(NetworkDataHelper ndh, byte[] datos)
+    {
+        string datosString = Encoding.UTF8.GetString(datos);
+        string[] usuarioYContrasena = datosString.Split('偵');
+        string nombreDeUsuario = usuarioYContrasena[0].Trim();
+        string contrasena = usuarioYContrasena[1];
+
+        bool agregado = false;
+
+        lock (lockUsuarios)
+        {
+            Usuario usuario = new Usuario();
+            usuario.Nombre = nombreDeUsuario;
+            usuario.Contrasena = contrasena;
+
+            try
+            {
+                logicaUsuario.CrearCuenta(usuario);
+                agregado = true;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+            }
+        }
+
+        byte[] bufferResultado = BitConverter.GetBytes(agregado);
+        ndh.EnviarMensaje(bufferResultado);
+    }
+
+    static void IniciarSesion(NetworkDataHelper ndh, byte[] datos)
+    {
+        string datosString = Encoding.UTF8.GetString(datos);
+        string[] usuarioYContrasena = datosString.Split('偵');
+        string nombreUsuario = usuarioYContrasena[0].Trim();
+        string contrasena = usuarioYContrasena[1];
+
+        bool exitoso = false;
+
+        lock (lockUsuarios)
+        {
+            try
+            {
+                Usuario usuario = new Usuario();
+                usuario.Nombre = nombreUsuario;
+                usuario.Contrasena = contrasena;
+                Sesion sesion = logicaSesion.IniciarSesion(usuario);
+                exitoso = true;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+                exitoso = false;
+            }
+        }
+
+        byte[] bufferResultado = BitConverter.GetBytes(exitoso);
+        ndh.EnviarMensaje(bufferResultado);
+    }
+
+    static void RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)
+    {
+        string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
+        Console.WriteLine(nombreArchivo);
+        string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1]; //info.Extension;
+        Console.WriteLine(extensionArchivo);
+
+        byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
+        long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
+
+        long desplazamiento = 0;
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long parteActual = 1;
+        try
+        {
+            using (FileStreamHelper fsh = new FileStreamHelper(
+                       nuevoNombreParaArchivo is not null
+                           ? nuevoNombreParaArchivo + "." + extensionArchivo
+                           : nombreArchivo,
+                       FileMode.Create,
+                       FileAccess.Write))
+            {
+                while (desplazamiento < largoArchivo)
+                {
+                    int largoParte = parteActual == numPartes
+                        ? (int)(largoArchivo - desplazamiento)
+                        : Protocolo.MaxLargoParteArchivo;
+
+                    Console.WriteLine(
+                        $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                    byte[] buffer = ndh.RecibirMensaje(largoParte);
+                    fsh.Escribir(buffer);
+
+                    desplazamiento += largoParte;
+                    parteActual++;
+                }
+            }
+
+            Console.WriteLine("Se recibió el archivo");
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
+            File.Delete(nombreArchivo);
+        }
     }
 }
