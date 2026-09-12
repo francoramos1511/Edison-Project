@@ -8,29 +8,11 @@ namespace Cliente;
 class Cliente
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
+    private static bool sesionIniciada = false;
+    private static bool buscandoVehiculo = false;
 
     static void Main(string[] args)
     {
-        Console.WriteLine(@"                                  _.-=""-    _
-                              _.-""   _-    | ||""""""""""""--._______     _..
-                  ___.===""""""""-._____-,,,,,,`-''---- """"""""       """""""""" __'
-            _.--""""     __        '             o \         __       [__|
-         _-""======.--""""  """"--.========================.--""""  """"--.======:
-        ]    [w] : /        \ : |=================|  : /        \ : [w] :
-        V________:|          |: |=================|  :|          |:  _-""
-         V_______: \        / :_|================/___: \        / :_-""
-                    ""-____-""                            ""-____-""");
-        Console.WriteLine(@"
- /$$$$$$$  /$$                                                   /$$       /$$          
-| $$__  $$|__/                                                  |__/      | $$          
-| $$  \ $$ /$$  /$$$$$$  /$$$$$$$  /$$    /$$ /$$$$$$  /$$$$$$$  /$$  /$$$$$$$  /$$$$$$ 
-| $$$$$$$ | $$ /$$__  $$| $$__  $$|  $$  /$$//$$__  $$| $$__  $$| $$ /$$__  $$ /$$__  $$
-| $$__  $$| $$| $$$$$$$$| $$  \ $$ \  $$/$$/| $$$$$$$$| $$  \ $$| $$| $$  | $$| $$  \ $$
-| $$  \ $$| $$| $$_____/| $$  | $$  \  $$$/ | $$_____/| $$  | $$| $$| $$  | $$| $$  | $$
-| $$$$$$$/| $$|  $$$$$$$| $$  | $$   \  $/  |  $$$$$$$| $$  | $$| $$|  $$$$$$$|  $$$$$$/
-|_______/ |__/ \_______/|__/  |__/    \_/    \_______/|__/  |__/|__/ \_______/ \______/ 
-");
-
         IPAddress ipCliente = IPAddress.Parse(settingsManager.LeerConfig(ClienteConfig.ClaveIpCliente));
         int puertoCliente = int.Parse(settingsManager.LeerConfig(ClienteConfig.ClavePuertoCliente));
 
@@ -54,6 +36,27 @@ class Cliente
 
         Console.WriteLine("¡Conexión al servidor exitosa!");
 
+        Console.WriteLine(@"                                  _.-=""-    _
+                              _.-""   _-    | ||""""""""""""--._______     _..
+                  ___.===""""""""-._____-,,,,,,`-''---- """"""""       """""""""" __'
+            _.--""""     __        '             o \         __       [__|
+         _-""======.--""""  """"--.========================.--""""  """"--.======:
+        ]    [w] : /        \ : |=================|  : /        \ : [w] :
+        V________:|          |: |=================|  :|          |:  _-""
+         V_______: \        / :_|================/___: \        / :_-""
+                    ""-____-""                            ""-____-""");
+
+        Console.WriteLine(@"
+ /$$$$$$$  /$$                                                   /$$       /$$          
+| $$__  $$|__/                                                  |__/      | $$          
+| $$  \ $$ /$$  /$$$$$$  /$$$$$$$  /$$    /$$ /$$$$$$  /$$$$$$$  /$$  /$$$$$$$  /$$$$$$ 
+| $$$$$$$ | $$ /$$__  $$| $$__  $$|  $$  /$$//$$__  $$| $$__  $$| $$ /$$__  $$ /$$__  $$
+| $$__  $$| $$| $$$$$$$$| $$  \ $$ \  $$/$$/| $$$$$$$$| $$  \ $$| $$| $$  | $$| $$  \ $$
+| $$  \ $$| $$| $$_____/| $$  | $$  \  $$$/ | $$_____/| $$  | $$| $$| $$  | $$| $$  | $$
+| $$$$$$$/| $$|  $$$$$$$| $$  | $$   \  $/  |  $$$$$$$| $$  | $$| $$|  $$$$$$$|  $$$$$$/
+|_______/ |__/ \_______/|__/  |__/    \_/    \_______/|__/  |__/|__/ \_______/ \______/ 
+");
+
         NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
 
         bool salir = false;
@@ -66,7 +69,7 @@ class Cliente
 
             try
             {
-                numeroComando = int.Parse(comandoString!) - 1;
+                numeroComando = int.Parse(comandoString!);
             }
             catch (Exception e)
             {
@@ -98,13 +101,39 @@ class Cliente
             {
                 case Comando.Registrar:
                     salir = !Registrar(ndh);
+                    if (!salir)
+                        sesionIniciada = true;
                     break;
                 case Comando.IniciarSesion:
                     salir = !IniciarSesion(ndh);
+                    if (!salir)
+                        sesionIniciada = true;
                     break;
-                case Comando.EnviarArchivo:
+                case Comando.AltaDeModelo:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.ModificarModelo:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.BajaDeModelo:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.GenerarReserva:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.CancelarReserva:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.BuscarVehiculo:
+                    buscandoVehiculo = true;
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                case Comando.Historial:
+                    Console.WriteLine("TBA, sry UwU");
+                    break;
+                /*case Comando.EnviarArchivo:
                     salir = !EnviarArchivo(ndh);
-                    break;
+                    break;*/
                 default:
                     Console.WriteLine("Opción inválida");
                     break;
@@ -118,11 +147,35 @@ class Cliente
     static void ImprimirMenu()
     {
         Console.WriteLine("MENÚ DE OPCIONES");
-        Console.WriteLine("1. Registrarse");
-        Console.WriteLine("2. Iniciar sesión");
-        Console.WriteLine("3. Enviar archivo");
-        Console.WriteLine("4. Salir");
-        Console.Write("Seleccione una opción: ");
+        if (!sesionIniciada)
+        {
+            Console.WriteLine("1. Registrarse");
+            Console.WriteLine("2. Iniciar sesión");
+            Console.WriteLine("0. Salir");
+            Console.Write("Seleccione una opción: ");
+        }
+        else
+        {
+            if (!buscandoVehiculo)
+            {
+                Console.WriteLine("3. Dar de alta un modelo");
+                Console.WriteLine("4. Modificar un modelo");
+                Console.WriteLine("5. Dar de baja un modelo");
+                Console.WriteLine("6. Generar Reserva");
+                Console.WriteLine("7. Cancelar Reserva");
+                Console.WriteLine("8. Buscar vehículos");
+                Console.WriteLine("9. Historial");
+                Console.WriteLine("0. Salir");
+                Console.Write("Seleccione una opción: ");
+            }
+            else
+            {
+                Console.WriteLine("-. A implementar");
+                Console.WriteLine("0. Salir");
+            }
+        }
+
+        //Console.WriteLine("3. Enviar archivo");
     }
 
     internal static bool Registrar(NetworkDataHelper ndh)
@@ -219,7 +272,6 @@ class Cliente
             return false;
         }
     }
-
 
     internal static bool EnviarArchivo(NetworkDataHelper ndh)
     {

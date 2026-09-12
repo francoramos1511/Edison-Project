@@ -19,8 +19,14 @@ public class Protocolo
 
 public enum Comando
 {
+    Salir,
     Registrar,
     IniciarSesion,
-    EnviarArchivo,
-    Salir
+    AltaDeModelo,
+    ModificarModelo,
+    BajaDeModelo,
+    GenerarReserva,
+    CancelarReserva,
+    BuscarVehiculo,
+    Historial
 }

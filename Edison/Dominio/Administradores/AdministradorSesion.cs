@@ -12,7 +12,7 @@ public class AdministradorSesion
     {
         lock (_lock)
         {
-            var sesion = UsuarioYaInicioSesion(usuario) ?? new Sesion
+            Sesion sesion = UsuarioYaInicioSesion(usuario) ?? new Sesion
             {
                 Id = _siguienteId++,
                 UsuarioQueInicioSesion = usuario
