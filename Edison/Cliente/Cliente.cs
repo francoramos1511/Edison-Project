@@ -98,13 +98,13 @@ class Cliente
             switch (comando)
             {
                 case Comando.Registrar:
-                    salir = !Registrar(ndh);
-                    if (!salir)
+                    salir = !Registrar(ndh, out bool exitoRegistro);
+                    if (!salir && exitoRegistro)
                         sesionIniciada = true;
                     break;
                 case Comando.IniciarSesion:
-                    salir = !IniciarSesion(ndh);
-                    if (!salir)
+                    salir = !IniciarSesion(ndh, out bool exitoLogin);
+                    if (!salir && exitoLogin)
                         sesionIniciada = true;
                     break;
                 case Comando.AltaDeModelo:
@@ -176,8 +176,9 @@ class Cliente
         //Console.WriteLine("3. Enviar archivo");
     }
 
-    internal static bool Registrar(NetworkDataHelper ndh)
+    internal static bool Registrar(NetworkDataHelper ndh, out bool exito)
     {
+        exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
         if (string.IsNullOrEmpty(nombreUsuario))
@@ -204,6 +205,7 @@ class Cliente
 
             byte[] resultado = ndh.RecibirMensaje(1);
             bool registrado = BitConverter.ToBoolean(resultado);
+            exito = registrado;
 
             if (registrado)
             {
@@ -224,8 +226,9 @@ class Cliente
         }
     }
 
-    internal static bool IniciarSesion(NetworkDataHelper ndh)
+    internal static bool IniciarSesion(NetworkDataHelper ndh, out bool exito)
     {
+        exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
         if (string.IsNullOrEmpty(nombreUsuario))
@@ -251,9 +254,10 @@ class Cliente
             ndh.EnviarMensaje(datosComando);
 
             byte[] resultado = ndh.RecibirMensaje(1);
-            bool sesionIniciada = BitConverter.ToBoolean(resultado);
+            bool sesionValidada = BitConverter.ToBoolean(resultado);
+            exito = sesionValidada;
 
-            if (sesionIniciada)
+            if (sesionValidada)
             {
                 Console.WriteLine($"Sesión iniciada. ¡Bienvenido {nombreUsuario}");
             }
