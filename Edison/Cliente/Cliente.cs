@@ -184,6 +184,7 @@ class Cliente
         if (string.IsNullOrEmpty(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
+            return true;
         }
 
         Console.Write("Escriba la contraseña: ");
@@ -191,6 +192,7 @@ class Cliente
         if (string.IsNullOrEmpty(contrasena))
         {
             Console.WriteLine("La contraseña de usuario no puede estar vacia.");
+            return true;
         }
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
@@ -234,6 +236,7 @@ class Cliente
         if (string.IsNullOrEmpty(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
+            return true;
         }
 
         Console.Write("Escriba la contraseña: ");
@@ -241,6 +244,7 @@ class Cliente
         if (string.IsNullOrEmpty(contrasena))
         {
             Console.WriteLine("La contraseña de usuario no puede estar vacia.");
+            return true;
         }
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
