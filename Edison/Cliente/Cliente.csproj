@@ -12,4 +12,8 @@
       <ProjectReference Include="..\Dominio\Dominio.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.12" />
+    </ItemGroup>
+
 </Project>

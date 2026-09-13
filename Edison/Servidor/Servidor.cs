@@ -2,35 +2,47 @@
 using System.Net;
 using System.Text;
 using Common;
+using Dominio.Administradores;
+using Dominio.Modelos;
+using Dominio.Servicios;
 
 namespace Servidor;
 
 class Servidor
 {
+    private static readonly SettingsManager settingsManager = new SettingsManager();
+    private static readonly object lockHilosClientes = new object();
+    private static int clientesConectados = 0;
+
     static void Main(string[] args)
     {
         Console.WriteLine("¡Empezando servidor!");
 
-        Socket socektServidor = new Socket(
+        Socket socketServidor = new Socket(
             AddressFamily.InterNetwork,
             SocketType.Stream,
             ProtocolType.Tcp
         );
-        IPEndPoint localEndPoint = new IPEndPoint(
-            IPAddress.Parse("0.0.0.0"),
-            6669
-        );
-        socektServidor.Bind(localEndPoint);
-        socektServidor.Listen(6);
 
-        int clientesConectados = 0;
+        IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
+        int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
+
+        IPEndPoint localEndPoint = new IPEndPoint(ipServidor, puertoServidor);
+
+        socketServidor.Bind(localEndPoint);
+        socketServidor.Listen(6);
+
+        Console.WriteLine("Esperando a que se conecten clientes...");
+
         while (true)
         {
-            Socket socketCliente = socektServidor.Accept();
+            Socket socketCliente = socketServidor.Accept();
 
-            clientesConectados++;
+            lock (lockHilosClientes)
+                clientesConectados++;
+
+
             int clienteId = clientesConectados;
-
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
         }
@@ -39,32 +51,53 @@ class Servidor
     static void ManejarCliente(Socket socketCliente, int clienteId)
     {
         Console.WriteLine($"Se conectó el cliente {clienteId}, yaay");
-
         NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
-        
         bool clienteConectado = true;
+
         do
         {
             try
             {
-                byte[] bufferLargoMensaje = ndh.RecibirMensaje(sizeof(int));
-                if(!clienteConectado) continue;
+                byte[] bufferComando = ndh.RecibirMensaje(Protocolo.LargoComando);
+                string comandoString = Encoding.UTF8.GetString(bufferComando);
+                Comando comando = (Comando)int.Parse(comandoString);
 
-                int largoMensaje = BitConverter.ToInt32(bufferLargoMensaje);
-                byte[] bufferMensaje = ndh.RecibirMensaje(largoMensaje);
-                
-                string mensaje = Encoding.UTF8.GetString(bufferMensaje);
-                if (mensaje == "") continue;
-                Console.WriteLine($"El cliente {clienteId} envió el mensaje: {mensaje}");
+                byte[] bufferLargoDatosComando = ndh.RecibirMensaje(sizeof(int));
+                int largoDatosComando = BitConverter.ToInt32(bufferLargoDatosComando);
+                byte[] datosComando = ndh.RecibirMensaje(largoDatosComando);
+
+                switch (comando)
+                {
+                    case Comando.Registrar:
+                        AccionesMenu.Registrar(ndh, datosComando);
+                        break;
+                    case Comando.IniciarSesion:
+                        AccionesMenu.IniciarSesion(ndh, datosComando);
+                        break;
+                    /*case Comando.EnviarArchivo:
+                        AccionesMenu.RecibirArchivo(ndh, datosComando, "test");
+                        break;*/
+                    default:
+                        break;
+                }
             }
             catch (SocketException exception)
             {
                 clienteConectado = false;
-                continue;
+            }
+            catch (Exception)
+            {
+                Console.WriteLine($"El cliente #{clienteId} envió datos malformados");
+                clienteConectado = false;
             }
         } while (clienteConectado);
 
         Console.WriteLine($"El cliente {clienteId} dijo chauchas");
         ndh.Desconectar();
+
+        lock (lockHilosClientes)
+        {
+            clientesConectados--;
+        }
     }
 }
