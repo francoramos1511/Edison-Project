@@ -11,7 +11,6 @@ namespace Servidor;
 class Servidor
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
-    private static readonly int maxClientesPermitidos = 6;
     private static readonly object lockHilosClientes = new object();
     private static int clientesConectados = 0;
 
@@ -35,7 +34,7 @@ class Servidor
 
         Console.WriteLine("Esperando a que se conecten clientes...");
 
-        while (clientesConectados < maxClientesPermitidos)
+        while (true)
         {
             Socket socketCliente = socketServidor.Accept();
 
@@ -47,8 +46,6 @@ class Servidor
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
         }
-
-        socketServidor.Close();
     }
 
     static void ManejarCliente(Socket socketCliente, int clienteId)
