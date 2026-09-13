@@ -61,8 +61,6 @@ class Servidor
         {
             try
             {
-                byte[] bufferTipoMensaje = ndh.RecibirMensaje(Protocolo.LargoTipoMensaje);
-
                 byte[] bufferComando = ndh.RecibirMensaje(Protocolo.LargoComando);
                 string comandoString = Encoding.UTF8.GetString(bufferComando);
                 Comando comando = (Comando)int.Parse(comandoString);

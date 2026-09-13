@@ -82,13 +82,11 @@ class Cliente
                 break;
 
 
-            byte[] tipoMensaje = Encoding.UTF8.GetBytes(Protocolo.Solicitud);
             string comandoStringDatos = numeroComando.ToString("D2");
             byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
 
             try
             {
-                ndh.EnviarMensaje(tipoMensaje);
                 ndh.EnviarMensaje(bufferComando);
             }
             catch (Exception e)
