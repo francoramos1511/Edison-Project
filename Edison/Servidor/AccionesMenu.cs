@@ -8,8 +8,6 @@ namespace Servidor;
 
 class AccionesMenu
 {
-    private static readonly object lockUsuarios = new object();
-    
     private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
     private static AdministradorSesion administradorSesion = new AdministradorSesion();
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
@@ -27,22 +25,19 @@ class AccionesMenu
 
         bool agregado = false;
 
-        lock (lockUsuarios)
-        {
-            Usuario usuario = new Usuario();
-            usuario.Nombre = nombreDeUsuario;
-            usuario.Contrasena = contrasena;
+        Usuario usuario = new Usuario();
+        usuario.Nombre = nombreDeUsuario;
+        usuario.Contrasena = contrasena;
 
-            try
-            {
-                usuario = logicaUsuario.CrearCuenta(usuario);
-                Sesion sesion = logicaSesion.IniciarSesion(usuario);
-                agregado = true;
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
+        try
+        {
+            usuario = logicaUsuario.CrearCuenta(usuario);
+            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            agregado = true;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
         }
 
         byte[] bufferResultado = BitConverter.GetBytes(agregado);
@@ -58,21 +53,18 @@ class AccionesMenu
 
         bool exitoso = false;
 
-        lock (lockUsuarios)
+        try
         {
-            try
-            {
-                Usuario usuario = new Usuario();
-                usuario.Nombre = nombreUsuario;
-                usuario.Contrasena = contrasena;
-                Sesion sesion = logicaSesion.IniciarSesion(usuario);
-                exitoso = true;
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-                exitoso = false;
-            }
+            Usuario usuario = new Usuario();
+            usuario.Nombre = nombreUsuario;
+            usuario.Contrasena = contrasena;
+            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            exitoso = true;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            exitoso = false;
         }
 
         byte[] bufferResultado = BitConverter.GetBytes(exitoso);
