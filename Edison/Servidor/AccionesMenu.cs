@@ -226,6 +226,38 @@ class AccionesMenu
         }
     }
 
+    public static void BajaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            Modelo modeloEliminado = logicaModelo.EliminarModelo(usuario, nombreModelo);
+            BorrarImagenSiExiste(modeloEliminado.Imagen);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
     private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);

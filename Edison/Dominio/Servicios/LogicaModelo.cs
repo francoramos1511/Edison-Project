@@ -78,14 +78,14 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         {
             var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
             if (modelo == null)
-                throw new Exception("Modelo no encontrado.");
+                throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             if (modelo.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
-                throw new Exception("Solo el usuario que creó el modelo puede eliminarlo.");
+                throw new NoAutorizadoException("Solo el usuario que creó el modelo puede eliminarlo.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
             if (reservasActivas.Count > 0)
-                throw new Exception("No se puede eliminar un modelo con reservas activas.");
+                throw new OperacionInvalidaException("No se puede eliminar un modelo con reservas activas.");
 
             var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
             logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);

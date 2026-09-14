@@ -136,6 +136,9 @@ class Servidor
             case Comando.ModificarModelo:
                 AccionesMenu.ModificarModelo(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.BajaDeModelo:
+                AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
+                break;
             default:
                 break;
         }

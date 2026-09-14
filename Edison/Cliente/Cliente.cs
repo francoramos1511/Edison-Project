@@ -120,7 +120,7 @@ class Cliente
                     salir = !ModificarModelo(ndh);
                     break;
                 case Comando.BajaDeModelo:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !BajaDeModelo(ndh);
                     break;
                 case Comando.GenerarReserva:
                     Console.WriteLine("TBA, sry UwU");
@@ -444,6 +444,58 @@ class Cliente
                     break;
                 default:
                     Console.WriteLine("No se pudo modificar el modelo.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool BajaDeModelo(NetworkDataHelper ndh)
+    {
+        Console.Write("Nombre del modelo a dar de baja: ");
+        string? nombre = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            Console.WriteLine("El nombre no puede estar vacío.");
+            return true;
+        }
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombre));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    Console.WriteLine("Modelo dado de baja correctamente.");
+                    break;
+                case CodigoResultado.ModeloNoEncontrado:
+                    Console.WriteLine("No existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.NoAutorizado:
+                    Console.WriteLine("Solo el usuario que creó el modelo puede eliminarlo.");
+                    break;
+                case CodigoResultado.OperacionInvalida:
+                    Console.WriteLine("No se puede eliminar un modelo con reservas activas.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo dar de baja el modelo.");
                     break;
             }
 
