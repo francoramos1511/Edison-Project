@@ -1,4 +1,5 @@
-﻿using System.Net.Sockets;
+﻿using System.Globalization;
+using System.Net.Sockets;
 using System.Net;
 using System.Text;
 using Common;
@@ -113,7 +114,7 @@ class Cliente
                         sesionIniciada = true;
                     break;
                 case Comando.AltaDeModelo:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !AltaDeModelo(ndh);
                     break;
                 case Comando.ModificarModelo:
                     Console.WriteLine("TBA, sry UwU");
@@ -330,7 +331,7 @@ class Cliente
         try
         {
             Console.Write("Ingrese ruta del archivo: ");
-            string rutaArchivo = Console.ReadLine();
+            string? rutaArchivo = Console.ReadLine();
             if (rutaArchivo == null)
             {
                 Console.WriteLine("La ruta no puede estar vacia.");
@@ -339,47 +340,144 @@ class Cliente
 
             rutaArchivo = rutaArchivo.Trim().Trim('"');
 
-            FileInfo info = new FileInfo(rutaArchivo);
-            if (!info.Exists)
+            if (!File.Exists(rutaArchivo))
             {
                 Console.WriteLine("No encontramos el archivo. Por favor intenta nuevamente");
                 return true;
             }
 
-            string nombreArchivo = info.Name;
-
-            Byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
-            int largoMensaje = bufferMensaje.Length;
-            byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
-
-            ndh.EnviarMensaje(bufferLargoMensaje);
-            ndh.EnviarMensaje(bufferMensaje);
-
-            long largoArchivo = info.Length;
-            byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
-            long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
-            long desplazamiento = 0;
-            long parteActual = 1;
-
-            ndh.EnviarMensaje(bufferLargoArchivo);
-
-            using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
-            {
-                while (desplazamiento < largoArchivo)
-                {
-                    int largoParte = parteActual == numPartes
-                        ? (int)(largoArchivo - desplazamiento)
-                        : Protocolo.MaxLargoParteArchivo;
-                    Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
-                    byte[] buffer = fsh.Leer(largoParte);
-                    ndh.EnviarMensaje(buffer);
-
-                    desplazamiento += largoParte;
-                    parteActual++;
-                }
-            }
+            EnviarArchivoAdjunto(ndh, rutaArchivo);
 
             Console.WriteLine("¡Se envió el archivo correctamente!");
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static void EnviarArchivoAdjunto(NetworkDataHelper ndh, string rutaArchivo)
+    {
+        FileInfo info = new FileInfo(rutaArchivo);
+        string nombreArchivo = info.Name;
+
+        byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
+        int largoMensaje = bufferMensaje.Length;
+        byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
+
+        ndh.EnviarMensaje(bufferLargoMensaje);
+        ndh.EnviarMensaje(bufferMensaje);
+
+        long largoArchivo = info.Length;
+        byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long desplazamiento = 0;
+        long parteActual = 1;
+
+        ndh.EnviarMensaje(bufferLargoArchivo);
+
+        using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
+        {
+            while (desplazamiento < largoArchivo)
+            {
+                int largoParte = parteActual == numPartes
+                    ? (int)(largoArchivo - desplazamiento)
+                    : Protocolo.MaxLargoParteArchivo;
+                Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
+                byte[] buffer = fsh.Leer(largoParte);
+                ndh.EnviarMensaje(buffer);
+
+                desplazamiento += largoParte;
+                parteActual++;
+            }
+        }
+    }
+
+    internal static bool AltaDeModelo(NetworkDataHelper ndh)
+    {
+        Console.Write("Nombre del modelo: ");
+        string? nombre = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            Console.WriteLine("El nombre no puede estar vacío.");
+            return true;
+        }
+
+        Console.Write("Descripción: ");
+        string descripcion = Console.ReadLine() ?? "";
+
+        Console.Write("Precio: ");
+        if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal precio))
+        {
+            Console.WriteLine("Precio inválido.");
+            return true;
+        }
+
+        Console.Write("Fecha de entrega (yyyy-MM-dd): ");
+        if (!DateTime.TryParse(Console.ReadLine(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaEntrega))
+        {
+            Console.WriteLine("Fecha inválida.");
+            return true;
+        }
+
+        Console.Write("Stock inicial: ");
+        if (!int.TryParse(Console.ReadLine(), out int stockInicial))
+        {
+            Console.WriteLine("Stock inválido.");
+            return true;
+        }
+
+        Console.Write("Ruta de imagen (opcional, enter para omitir): ");
+        string? rutaImagen = Console.ReadLine();
+        rutaImagen = string.IsNullOrWhiteSpace(rutaImagen) ? null : rutaImagen.Trim().Trim('"');
+        if (rutaImagen != null && !File.Exists(rutaImagen))
+        {
+            Console.WriteLine("No encontramos el archivo de imagen. Se continúa sin imagen.");
+            rutaImagen = null;
+        }
+
+        string datosTexto = string.Join('偵', new[]
+        {
+            nombre,
+            descripcion,
+            precio.ToString(CultureInfo.InvariantCulture),
+            fechaEntrega.ToString("o", CultureInfo.InvariantCulture),
+            stockInicial.ToString(),
+            rutaImagen != null ? "1" : "0"
+        });
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            if (rutaImagen != null)
+                EnviarArchivoAdjunto(ndh, rutaImagen);
+
+            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    Console.WriteLine("Modelo dado de alta correctamente.");
+                    break;
+                case CodigoResultado.ModeloExistente:
+                    Console.WriteLine("Ya existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo dar de alta el modelo.");
+                    break;
+            }
+
             return true;
         }
         catch (SocketException)

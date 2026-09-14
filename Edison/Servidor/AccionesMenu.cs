@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using Common;
 using Dominio.Administradores;
 using Dominio.Excepciones;
@@ -9,11 +10,16 @@ namespace Servidor;
 
 class AccionesMenu
 {
+    private const string CarpetaImagenes = "Imagenes";
+
     private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
     private static AdministradorSesion administradorSesion = new AdministradorSesion();
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
+    private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
+    private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -87,12 +93,84 @@ class AccionesMenu
         }
     }
 
-    public static void RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)
+    public static void AltaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+        string nombre = campos[0].Trim();
+        string descripcion = campos[1];
+        decimal precio = decimal.Parse(campos[2], CultureInfo.InvariantCulture);
+        DateTime fechaEntrega = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+        int stockInicial = int.Parse(campos[4]);
+        bool tieneImagen = campos[5] == "1";
+
+        string? imagenGuardada = null;
+        if (tieneImagen)
+        {
+            try
+            {
+                imagenGuardada = RecibirImagenDeModelo(ndh, nombre);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                return;
+            }
+        }
+
+        try
+        {
+            Modelo modelo = new Modelo
+            {
+                Nombre = nombre,
+                Descripcion = descripcion,
+                Precio = precio,
+                FechaDeEntregaPrometida = fechaEntrega,
+                StockInicial = stockInicial,
+                Imagen = imagenGuardada
+            };
+
+            logicaModelo.AgregarModelo(usuario, modelo);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloExistenteException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloExistente);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
+    {
+        Directory.CreateDirectory(CarpetaImagenes);
+
+        byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(sizeof(int));
+        int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
+        byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
+
+        return RecibirArchivo(ndh, datosNombreArchivo, Path.Combine(CarpetaImagenes, nombreModelo));
+    }
+
+    private static void BorrarImagenSiExiste(string? rutaImagen)
+    {
+        if (rutaImagen != null && File.Exists(rutaImagen))
+            File.Delete(rutaImagen);
+    }
+
+    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)
     {
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
-        Console.WriteLine(nombreArchivo);
-        string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1]; 
-        Console.WriteLine(extensionArchivo);
+        string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
+        string nombreFinal = nuevoNombreParaArchivo is not null
+            ? nuevoNombreParaArchivo + "." + extensionArchivo
+            : nombreArchivo;
 
         byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
         long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
@@ -102,12 +180,7 @@ class AccionesMenu
         long parteActual = 1;
         try
         {
-            using (FileStreamHelper fsh = new FileStreamHelper(
-                       nuevoNombreParaArchivo is not null
-                           ? nuevoNombreParaArchivo + "." + extensionArchivo
-                           : nombreArchivo,
-                       FileMode.Create,
-                       FileAccess.Write))
+            using (FileStreamHelper fsh = new FileStreamHelper(nombreFinal, FileMode.Create, FileAccess.Write))
             {
                 while (desplazamiento < largoArchivo)
                 {
@@ -127,11 +200,13 @@ class AccionesMenu
             }
 
             Console.WriteLine("Se recibió el archivo");
+            return nombreFinal;
         }
         catch (Exception)
         {
             Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
-            File.Delete(nombreArchivo);
+            File.Delete(nombreFinal);
+            throw;
         }
     }
 }

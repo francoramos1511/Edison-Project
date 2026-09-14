@@ -130,6 +130,9 @@ class Servidor
             case Comando.CerrarSesion:
                 AccionesMenu.CerrarSesion(ndh, idSesion);
                 break;
+            case Comando.AltaDeModelo:
+                AccionesMenu.AltaDeModelo(ndh, usuario, datosSinSesion);
+                break;
             default:
                 break;
         }
