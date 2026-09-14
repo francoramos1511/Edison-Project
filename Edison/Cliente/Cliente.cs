@@ -8,6 +8,8 @@ namespace Cliente;
 
 class Cliente
 {
+    private const string CarpetaImagenesDescargadas = "ImagenesDescargadas";
+
     private static readonly SettingsManager settingsManager = new SettingsManager();
     private static bool sesionIniciada = false;
     private static bool buscandoVehiculo = false;
@@ -135,6 +137,9 @@ class Cliente
                 case Comando.Historial:
                     Console.WriteLine("TBA, sry UwU");
                     break;
+                case Comando.ConsultarVehiculo:
+                    salir = !ConsultarVehiculo(ndh);
+                    break;
                 /*case Comando.EnviarArchivo:
                     salir = !EnviarArchivo(ndh);
                     break;*/
@@ -169,6 +174,7 @@ class Cliente
                 Console.WriteLine("7. Cancelar Reserva");
                 Console.WriteLine("8. Buscar vehículos");
                 Console.WriteLine("9. Historial");
+                Console.WriteLine("11. Consultar vehículo");
                 Console.WriteLine("0. Salir");
                 Console.Write("Seleccione una opción: ");
             }
@@ -634,6 +640,128 @@ class Cliente
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
+        }
+    }
+
+    internal static bool ConsultarVehiculo(NetworkDataHelper ndh)
+    {
+        Console.Write("Nombre del modelo a consultar: ");
+        string? nombre = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            Console.WriteLine("El nombre no puede estar vacío.");
+            return true;
+        }
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombre));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    string[] campos = Encoding.UTF8.GetString(datosRespuesta).Split('偵');
+                    string nombreModelo = campos[0];
+                    string descripcion = campos[1];
+                    decimal precio = decimal.Parse(campos[2], CultureInfo.InvariantCulture);
+                    DateTime fechaEntrega = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+                    int stockInicial = int.Parse(campos[4]);
+                    int unidadesReservadas = int.Parse(campos[5]);
+                    int unidadesDisponibles = int.Parse(campos[6]);
+                    bool disponible = campos[7] == "1";
+                    bool tieneImagen = campos[8] == "1";
+
+                    Console.WriteLine($"Nombre: {nombreModelo}");
+                    Console.WriteLine($"Descripción: {descripcion}");
+                    Console.WriteLine($"Precio: {precio.ToString(CultureInfo.InvariantCulture)}");
+                    Console.WriteLine($"Fecha de entrega prometida: {fechaEntrega:yyyy-MM-dd}");
+                    Console.WriteLine($"Stock inicial: {stockInicial}");
+                    Console.WriteLine($"Unidades reservadas: {unidadesReservadas}");
+                    Console.WriteLine($"Unidades disponibles: {unidadesDisponibles}");
+                    Console.WriteLine($"Disponible: {(disponible ? "Sí" : "No")}");
+
+                    if (tieneImagen)
+                    {
+                        Directory.CreateDirectory(CarpetaImagenesDescargadas);
+                        string rutaImagen = RecibirArchivo(ndh, Path.Combine(CarpetaImagenesDescargadas, nombreModelo));
+                        Console.WriteLine($"Imagen descargada en: {rutaImagen}");
+                    }
+
+                    break;
+                case CodigoResultado.ModeloNoEncontrado:
+                    Console.WriteLine("No existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo consultar el modelo.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static string RecibirArchivo(NetworkDataHelper ndh, string? nuevoNombreParaArchivo)
+    {
+        byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(sizeof(int));
+        int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
+        byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
+
+        string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
+        string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
+        string nombreFinal = nuevoNombreParaArchivo is not null
+            ? nuevoNombreParaArchivo + "." + extensionArchivo
+            : nombreArchivo;
+
+        byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
+        long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
+
+        long desplazamiento = 0;
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long parteActual = 1;
+        try
+        {
+            using (FileStreamHelper fsh = new FileStreamHelper(nombreFinal, FileMode.Create, FileAccess.Write))
+            {
+                while (desplazamiento < largoArchivo)
+                {
+                    int largoParte = parteActual == numPartes
+                        ? (int)(largoArchivo - desplazamiento)
+                        : Protocolo.MaxLargoParteArchivo;
+
+                    Console.WriteLine(
+                        $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                    byte[] buffer = ndh.RecibirMensaje(largoParte);
+                    fsh.Escribir(buffer);
+
+                    desplazamiento += largoParte;
+                    parteActual++;
+                }
+            }
+
+            Console.WriteLine("Se recibió el archivo");
+            return nombreFinal;
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
+            File.Delete(nombreFinal);
+            throw;
         }
     }
 }
