@@ -135,7 +135,7 @@ class Cliente
                     Console.WriteLine("TBA, sry UwU");
                     break;
                 case Comando.Historial:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !Historial(ndh);
                     break;
                 case Comando.ConsultarVehiculo:
                     salir = !ConsultarVehiculo(ndh);
@@ -764,6 +764,58 @@ class Cliente
                     break;
                 default:
                     Console.WriteLine("No se pudieron consultar las reservas.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool Historial(NetworkDataHelper ndh)
+    {
+        byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    string datosTexto = Encoding.UTF8.GetString(datosRespuesta);
+                    if (string.IsNullOrEmpty(datosTexto))
+                    {
+                        Console.WriteLine("No hay actividad registrada.");
+                        break;
+                    }
+
+                    string[] acciones = datosTexto.Split('\n');
+                    foreach (string accionTexto in acciones)
+                    {
+                        string[] campos = accionTexto.Split('偵');
+                        string tipo = campos[0];
+                        string detalle = campos[1];
+                        DateTime fecha = DateTime.Parse(campos[2], CultureInfo.InvariantCulture);
+
+                        Console.WriteLine($"[{fecha:yyyy-MM-dd HH:mm}] {tipo}{(string.IsNullOrEmpty(detalle) ? "" : $" - {detalle}")}");
+                    }
+
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo consultar el historial.");
                     break;
             }
 
