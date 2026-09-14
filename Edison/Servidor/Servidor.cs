@@ -14,6 +14,7 @@ class Servidor
     private static readonly SettingsManager settingsManager = new SettingsManager();
     private static readonly object lockHilosClientes = new object();
     private static int clientesConectados = 0;
+    private static volatile bool cerrandoServidor = false;
 
     static void Main(string[] args)
     {
@@ -35,9 +36,21 @@ class Servidor
 
         Console.WriteLine("Esperando a que se conecten clientes...");
 
-        while (true)
+        Thread hiloConsola = new Thread(() => EscucharComandosConsola(socketServidor));
+        hiloConsola.IsBackground = true;
+        hiloConsola.Start();
+
+        while (!cerrandoServidor)
         {
-            Socket socketCliente = socketServidor.Accept();
+            Socket socketCliente;
+            try
+            {
+                socketCliente = socketServidor.Accept();
+            }
+            catch (SocketException)
+            {
+                break;
+            }
 
             lock (lockHilosClientes)
                 clientesConectados++;
@@ -46,6 +59,25 @@ class Servidor
             int clienteId = clientesConectados;
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
+        }
+
+        Console.WriteLine("El servidor dejó de aceptar nuevas conexiones.");
+    }
+
+    static void EscucharComandosConsola(Socket socketServidor)
+    {
+        string? comandoConsola;
+        while ((comandoConsola = Console.ReadLine()) != null)
+        {
+            if (comandoConsola.Trim().Equals("salir", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("Cerrando servidor...");
+                cerrandoServidor = true;
+                socketServidor.Close();
+                break;
+            }
+
+            Console.WriteLine("Comando no reconocido. Escriba \"salir\" para apagar el servidor.");
         }
     }
 
