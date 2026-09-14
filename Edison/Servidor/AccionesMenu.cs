@@ -319,6 +319,28 @@ class AccionesMenu
         }
     }
 
+    public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            List<AccionDeUsuario> acciones = logicaHistorial.ObtenerHistorialDeUsuario(usuario);
+
+            string datosTexto = string.Join('\n', acciones.Select(accion => string.Join('偵', new[]
+            {
+                accion.Tipo.ToString(),
+                accion.Detalle ?? "",
+                accion.Fecha.ToString("o", CultureInfo.InvariantCulture)
+            })));
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
     private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);

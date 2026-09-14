@@ -145,6 +145,9 @@ class Servidor
             case Comando.ConsultarReservas:
                 AccionesMenu.ConsultarReservas(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.Historial:
+                AccionesMenu.Historial(ndh, usuario, datosSinSesion);
+                break;
             default:
                 break;
         }
