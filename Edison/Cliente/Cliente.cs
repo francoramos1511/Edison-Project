@@ -140,6 +140,9 @@ class Cliente
                 case Comando.ConsultarVehiculo:
                     salir = !ConsultarVehiculo(ndh);
                     break;
+                case Comando.ConsultarReservas:
+                    salir = !ConsultarReservas(ndh);
+                    break;
                 /*case Comando.EnviarArchivo:
                     salir = !EnviarArchivo(ndh);
                     break;*/
@@ -175,6 +178,7 @@ class Cliente
                 Console.WriteLine("8. Buscar vehículos");
                 Console.WriteLine("9. Historial");
                 Console.WriteLine("11. Consultar vehículo");
+                Console.WriteLine("12. Consultar reservas");
                 Console.WriteLine("0. Salir");
                 Console.Write("Seleccione una opción: ");
             }
@@ -703,6 +707,63 @@ class Cliente
                     break;
                 default:
                     Console.WriteLine("No se pudo consultar el modelo.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool ConsultarReservas(NetworkDataHelper ndh)
+    {
+        byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    string datosTexto = Encoding.UTF8.GetString(datosRespuesta);
+                    if (string.IsNullOrEmpty(datosTexto))
+                    {
+                        Console.WriteLine("No tenés reservas.");
+                        break;
+                    }
+
+                    string[] reservas = datosTexto.Split('\n');
+                    foreach (string reservaTexto in reservas)
+                    {
+                        string[] campos = reservaTexto.Split('偵');
+                        string id = campos[0];
+                        string modelo = campos[1];
+                        string estado = campos[2];
+                        DateTime fechaCreacion = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+                        DateTime fechaUltimaActualizacion = DateTime.Parse(campos[4], CultureInfo.InvariantCulture);
+
+                        Console.WriteLine($"#{id} - {modelo}");
+                        Console.WriteLine($"  Estado: {estado}");
+                        Console.WriteLine($"  Creada: {fechaCreacion:yyyy-MM-dd HH:mm}");
+                        Console.WriteLine($"  Última actualización: {fechaUltimaActualizacion:yyyy-MM-dd HH:mm}");
+                    }
+
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudieron consultar las reservas.");
                     break;
             }
 
