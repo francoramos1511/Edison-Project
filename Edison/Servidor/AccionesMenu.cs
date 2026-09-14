@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Linq;
 using System.Text;
 using Common;
 using Dominio.Administradores;
@@ -20,6 +21,7 @@ class AccionesMenu
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
     private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
+    private static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -290,6 +292,30 @@ class AccionesMenu
         {
             Console.WriteLine(e.Message);
             ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+    }
+
+    public static void ConsultarReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+
+            string datosTexto = string.Join('\n', reservas.Select(reserva => string.Join('偵', new[]
+            {
+                reserva.Id.ToString(),
+                reserva.ModeloReservado.Nombre,
+                reserva.Estado.ToString(),
+                reserva.FechaCreacion.ToString("o", CultureInfo.InvariantCulture),
+                reserva.FechaUltimaActualizacion.ToString("o", CultureInfo.InvariantCulture)
+            })));
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
         }
     }
 

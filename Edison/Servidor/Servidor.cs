@@ -142,6 +142,9 @@ class Servidor
             case Comando.ConsultarVehiculo:
                 AccionesMenu.ConsultarVehiculo(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.ConsultarReservas:
+                AccionesMenu.ConsultarReservas(ndh, usuario, datosSinSesion);
+                break;
             default:
                 break;
         }
