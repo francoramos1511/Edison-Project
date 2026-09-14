@@ -30,19 +30,20 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         {
             var modeloActual = administradorDeModelos.ObtenerModelo(modeloModificado.Nombre);
             if (modeloActual == null)
-                throw new Exception("Modelo no encontrado.");
+                throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             if (modeloActual.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
-                throw new Exception("Solo el usuario que creó el modelo puede modificarlo.");
+                throw new NoAutorizadoException("Solo el usuario que creó el modelo puede modificarlo.");
 
             if (!modeloActual.disponible)
-                throw new Exception("No se puede modificar un modelo sin unidades disponibles.");
+                throw new OperacionInvalidaException("No se puede modificar un modelo sin unidades disponibles.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
             if (modeloModificado.StockInicial != modeloActual.StockInicial && modeloModificado.StockInicial <= reservasActivas.Count)
-                throw new Exception("El stock debe ser mayor a la cantidad de reservas existentes.");
+                throw new OperacionInvalidaException("El stock debe ser mayor a la cantidad de reservas existentes.");
 
             modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
+            modeloModificado.Imagen = modeloModificado.Imagen ?? modeloActual.Imagen;
             modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
 
             var modeloActualizado = administradorDeModelos.ModificarModelo(modeloModificado);

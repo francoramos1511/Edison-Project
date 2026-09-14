@@ -147,6 +147,85 @@ class AccionesMenu
         }
     }
 
+    public static void ModificarModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+        string nombre = campos[0].Trim();
+        string descripcion = campos[1];
+        decimal precio = decimal.Parse(campos[2], CultureInfo.InvariantCulture);
+        DateTime fechaEntrega = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+        int stockInicial = int.Parse(campos[4]);
+        bool reemplazaImagen = campos[5] == "1";
+
+        string? imagenAnterior = null;
+        try
+        {
+            imagenAnterior = logicaModelo.ConsultarModelo(nombre).Modelo.Imagen;
+        }
+        catch (Exception)
+        {
+        }
+
+        string? imagenNueva = null;
+        if (reemplazaImagen)
+        {
+            try
+            {
+                imagenNueva = RecibirImagenDeModelo(ndh, nombre);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                return;
+            }
+        }
+
+        try
+        {
+            Modelo modeloModificado = new Modelo
+            {
+                Nombre = nombre,
+                Descripcion = descripcion,
+                Precio = precio,
+                FechaDeEntregaPrometida = fechaEntrega,
+                StockInicial = stockInicial,
+                Imagen = imagenNueva
+            };
+
+            logicaModelo.ModificarModelo(usuario, modeloModificado);
+
+            if (reemplazaImagen && imagenAnterior != null && imagenAnterior != imagenNueva)
+                BorrarImagenSiExiste(imagenAnterior);
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
     private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);

@@ -117,7 +117,7 @@ class Cliente
                     salir = !AltaDeModelo(ndh);
                     break;
                 case Comando.ModificarModelo:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !ModificarModelo(ndh);
                     break;
                 case Comando.BajaDeModelo:
                     Console.WriteLine("TBA, sry UwU");
@@ -349,6 +349,104 @@ class Cliente
             EnviarArchivoAdjunto(ndh, rutaArchivo);
 
             Console.WriteLine("¡Se envió el archivo correctamente!");
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool ModificarModelo(NetworkDataHelper ndh)
+    {
+        Console.Write("Nombre del modelo a modificar: ");
+        string? nombre = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            Console.WriteLine("El nombre no puede estar vacío.");
+            return true;
+        }
+
+        Console.Write("Nueva descripción: ");
+        string descripcion = Console.ReadLine() ?? "";
+
+        Console.Write("Nuevo precio: ");
+        if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal precio))
+        {
+            Console.WriteLine("Precio inválido.");
+            return true;
+        }
+
+        Console.Write("Nueva fecha de entrega (yyyy-MM-dd): ");
+        if (!DateTime.TryParse(Console.ReadLine(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaEntrega))
+        {
+            Console.WriteLine("Fecha inválida.");
+            return true;
+        }
+
+        Console.Write("Nuevo stock inicial: ");
+        if (!int.TryParse(Console.ReadLine(), out int stockInicial))
+        {
+            Console.WriteLine("Stock inválido.");
+            return true;
+        }
+
+        Console.Write("Ruta de la nueva imagen (opcional, enter para mantener la actual): ");
+        string? rutaImagen = Console.ReadLine();
+        rutaImagen = string.IsNullOrWhiteSpace(rutaImagen) ? null : rutaImagen.Trim().Trim('"');
+        if (rutaImagen != null && !File.Exists(rutaImagen))
+        {
+            Console.WriteLine("No encontramos el archivo de imagen. Se mantiene la imagen actual.");
+            rutaImagen = null;
+        }
+
+        string datosTexto = string.Join('偵', new[]
+        {
+            nombre,
+            descripcion,
+            precio.ToString(CultureInfo.InvariantCulture),
+            fechaEntrega.ToString("o", CultureInfo.InvariantCulture),
+            stockInicial.ToString(),
+            rutaImagen != null ? "1" : "0"
+        });
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            if (rutaImagen != null)
+                EnviarArchivoAdjunto(ndh, rutaImagen);
+
+            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    Console.WriteLine("Modelo modificado correctamente.");
+                    break;
+                case CodigoResultado.ModeloNoEncontrado:
+                    Console.WriteLine("No existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.NoAutorizado:
+                    Console.WriteLine("Solo el usuario que creó el modelo puede modificarlo.");
+                    break;
+                case CodigoResultado.OperacionInvalida:
+                    Console.WriteLine("No se pudo modificar el modelo (stock o disponibilidad inválidos).");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    sesionIniciada = false;
+                    sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo modificar el modelo.");
+                    break;
+            }
+
             return true;
         }
         catch (SocketException)
