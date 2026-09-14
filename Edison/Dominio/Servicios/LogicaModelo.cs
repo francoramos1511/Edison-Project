@@ -1,4 +1,5 @@
 using Dominio.Administradores;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 
 namespace Dominio.Servicios;
@@ -12,7 +13,7 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         lock (_lock)
         {
             if (administradorDeModelos.ObtenerModelo(modelo.Nombre) != null)
-                throw new Exception("Ya existe un modelo con ese nombre.");
+                throw new ModeloExistenteException("Ya existe un modelo con ese nombre.");
 
             modelo.UsuarioQueLoCreo = creador;
             modelo.disponible = true;
@@ -29,19 +30,20 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         {
             var modeloActual = administradorDeModelos.ObtenerModelo(modeloModificado.Nombre);
             if (modeloActual == null)
-                throw new Exception("Modelo no encontrado.");
+                throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             if (modeloActual.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
-                throw new Exception("Solo el usuario que creó el modelo puede modificarlo.");
+                throw new NoAutorizadoException("Solo el usuario que creó el modelo puede modificarlo.");
 
             if (!modeloActual.disponible)
-                throw new Exception("No se puede modificar un modelo sin unidades disponibles.");
+                throw new OperacionInvalidaException("No se puede modificar un modelo sin unidades disponibles.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
             if (modeloModificado.StockInicial != modeloActual.StockInicial && modeloModificado.StockInicial <= reservasActivas.Count)
-                throw new Exception("El stock debe ser mayor a la cantidad de reservas existentes.");
+                throw new OperacionInvalidaException("El stock debe ser mayor a la cantidad de reservas existentes.");
 
             modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
+            modeloModificado.Imagen = modeloModificado.Imagen ?? modeloActual.Imagen;
             modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
 
             var modeloActualizado = administradorDeModelos.ModificarModelo(modeloModificado);
@@ -76,14 +78,14 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
         {
             var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
             if (modelo == null)
-                throw new Exception("Modelo no encontrado.");
+                throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             if (modelo.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
-                throw new Exception("Solo el usuario que creó el modelo puede eliminarlo.");
+                throw new NoAutorizadoException("Solo el usuario que creó el modelo puede eliminarlo.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
             if (reservasActivas.Count > 0)
-                throw new Exception("No se puede eliminar un modelo con reservas activas.");
+                throw new OperacionInvalidaException("No se puede eliminar un modelo con reservas activas.");
 
             var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
             logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);

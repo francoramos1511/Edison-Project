@@ -48,4 +48,28 @@ public class NetworkDataHelper
         _socket.Shutdown(SocketShutdown.Both);
         _socket.Close();
     }
+
+    public void EnviarRespuesta(CodigoResultado codigo, byte[]? datos = null)
+    {
+        datos ??= Array.Empty<byte>();
+        byte[] bufferCodigo = BitConverter.GetBytes((int)codigo);
+        byte[] bufferLargoDatos = BitConverter.GetBytes(datos.Length);
+
+        EnviarMensaje(bufferCodigo);
+        EnviarMensaje(bufferLargoDatos);
+        if (datos.Length > 0)
+            EnviarMensaje(datos);
+    }
+
+    public (CodigoResultado codigo, byte[] datos) RecibirRespuesta()
+    {
+        byte[] bufferCodigo = RecibirMensaje(sizeof(int));
+        CodigoResultado codigo = (CodigoResultado)BitConverter.ToInt32(bufferCodigo);
+
+        byte[] bufferLargoDatos = RecibirMensaje(sizeof(int));
+        int largoDatos = BitConverter.ToInt32(bufferLargoDatos);
+        byte[] datos = largoDatos > 0 ? RecibirMensaje(largoDatos) : Array.Empty<byte>();
+
+        return (codigo, datos);
+    }
 }
