@@ -84,7 +84,7 @@ class Servidor
             {
                 ndh.Desconectar();
             }
-            catch (SocketException)
+            catch (Exception)
             {
             }
         }
@@ -165,7 +165,7 @@ class Servidor
         {
             ndh.Desconectar();
         }
-        catch (SocketException)
+        catch (Exception)
         {
         }
 
