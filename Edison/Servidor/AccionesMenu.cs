@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using Common;
 using Dominio.Administradores;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
 
@@ -13,17 +14,15 @@ class AccionesMenu
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-    private static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
-    
-    
+    internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
+
+
     public static void Registrar(NetworkDataHelper ndh, byte[] datos)
     {
         string datosString = Encoding.UTF8.GetString(datos);
         string[] usuarioYContrasena = datosString.Split('偵');
         string nombreDeUsuario = usuarioYContrasena[0].Trim();
         string contrasena = usuarioYContrasena[1];
-
-        bool agregado = false;
 
         Usuario usuario = new Usuario();
         usuario.Nombre = nombreDeUsuario;
@@ -33,15 +32,18 @@ class AccionesMenu
         {
             usuario = logicaUsuario.CrearCuenta(usuario);
             Sesion sesion = logicaSesion.IniciarSesion(usuario);
-            agregado = true;
+            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+        }
+        catch (UsuarioExistenteException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.UsuarioExistente);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
         }
-
-        byte[] bufferResultado = BitConverter.GetBytes(agregado);
-        ndh.EnviarMensaje(bufferResultado);
     }
 
     public static void IniciarSesion(NetworkDataHelper ndh, byte[] datos)
@@ -51,24 +53,38 @@ class AccionesMenu
         string nombreUsuario = usuarioYContrasena[0].Trim();
         string contrasena = usuarioYContrasena[1];
 
-        bool exitoso = false;
-
         try
         {
             Usuario usuario = new Usuario();
             usuario.Nombre = nombreUsuario;
             usuario.Contrasena = contrasena;
             Sesion sesion = logicaSesion.IniciarSesion(usuario);
-            exitoso = true;
+            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+        }
+        catch (CredencialesInvalidasException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.CredencialesInvalidas);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            exitoso = false;
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
         }
+    }
 
-        byte[] bufferResultado = BitConverter.GetBytes(exitoso);
-        ndh.EnviarMensaje(bufferResultado);
+    public static void CerrarSesion(NetworkDataHelper ndh, int idSesion)
+    {
+        try
+        {
+            logicaSesion.CerrarSesion(idSesion);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (SesionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
+        }
     }
 
     public static void RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)

@@ -26,5 +26,19 @@ public enum Comando
     GenerarReserva,
     CancelarReserva,
     BuscarVehiculo,
-    Historial
+    Historial,
+    CerrarSesion
+}
+
+public enum CodigoResultado
+{
+    Ok,
+    UsuarioExistente,
+    CredencialesInvalidas,
+    SesionInvalida,
+    ModeloExistente,
+    ModeloNoEncontrado,
+    NoAutorizado,
+    OperacionInvalida,
+    ErrorInterno
 }

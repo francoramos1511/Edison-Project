@@ -10,6 +10,7 @@ class Cliente
     private static readonly SettingsManager settingsManager = new SettingsManager();
     private static bool sesionIniciada = false;
     private static bool buscandoVehiculo = false;
+    private static int? sessionId = null;
 
     static void Main(string[] args)
     {
@@ -79,7 +80,11 @@ class Cliente
 
             Comando comando = (Comando)numeroComando;
             if (comando == Comando.Salir)
+            {
+                if (sesionIniciada)
+                    CerrarSesion(ndh);
                 break;
+            }
 
 
             string comandoStringDatos = numeroComando.ToString("D2");
@@ -205,18 +210,22 @@ class Cliente
             ndh.EnviarMensaje(bufferLargoDatosComando);
             ndh.EnviarMensaje(datosComando);
 
-            byte[] resultado = ndh.RecibirMensaje(1);
-            bool registrado = BitConverter.ToBoolean(resultado);
-            exito = registrado;
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            exito = codigo == CodigoResultado.Ok;
 
-            if (registrado)
+            if (exito)
             {
+                sessionId = BitConverter.ToInt32(datosRespuesta, 0);
                 Console.WriteLine($@"Usuario registrado correctamente, bienvenido ¡{nombreUsuario}!");
             }
-            else
+            else if (codigo == CodigoResultado.UsuarioExistente)
             {
                 Console.WriteLine("Lo sentimos, el nombre de usuario ya existe.");
                 Console.WriteLine("Intenta nuevamente con uno nuevo.");
+            }
+            else
+            {
+                Console.WriteLine("No se pudo completar el registro. Por favor intenta de nuevo.");
             }
 
             return true;
@@ -257,17 +266,21 @@ class Cliente
             ndh.EnviarMensaje(bufferLargoDatosComando);
             ndh.EnviarMensaje(datosComando);
 
-            byte[] resultado = ndh.RecibirMensaje(1);
-            bool sesionValidada = BitConverter.ToBoolean(resultado);
-            exito = sesionValidada;
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            exito = codigo == CodigoResultado.Ok;
 
-            if (sesionValidada)
+            if (exito)
             {
+                sessionId = BitConverter.ToInt32(datosRespuesta, 0);
                 Console.WriteLine($"Sesión iniciada. ¡Bienvenido {nombreUsuario}");
+            }
+            else if (codigo == CodigoResultado.CredencialesInvalidas)
+            {
+                Console.WriteLine("Lo sentimos, no se pudo iniciar sesión. Por favor intenta de nuevo.");
             }
             else
             {
-                Console.WriteLine("Lo sentimos, no se pudo iniciar sesión. Por favor intenta de nuevo.");
+                Console.WriteLine("Ocurrió un error inesperado. Por favor intenta de nuevo.");
             }
 
             return true;
@@ -277,6 +290,39 @@ class Cliente
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
+    }
+
+    internal static byte[] ConstruirDatosAutenticados(byte[] datosAdicionales)
+    {
+        byte[] bufferSesion = BitConverter.GetBytes(sessionId ?? 0);
+        byte[] datosCompletos = new byte[bufferSesion.Length + datosAdicionales.Length];
+        Buffer.BlockCopy(bufferSesion, 0, datosCompletos, 0, bufferSesion.Length);
+        Buffer.BlockCopy(datosAdicionales, 0, datosCompletos, bufferSesion.Length, datosAdicionales.Length);
+        return datosCompletos;
+    }
+
+    internal static void CerrarSesion(NetworkDataHelper ndh)
+    {
+        if (!sessionId.HasValue)
+            return;
+
+        try
+        {
+            byte[] bufferComando = Encoding.UTF8.GetBytes(((int)Comando.CerrarSesion).ToString("D2"));
+            byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
+            byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+            ndh.EnviarMensaje(bufferComando);
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+            ndh.RecibirRespuesta();
+        }
+        catch (SocketException)
+        {
+        }
+
+        sessionId = null;
+        sesionIniciada = false;
     }
 
     internal static bool EnviarArchivo(NetworkDataHelper ndh)

@@ -1,4 +1,5 @@
 using Dominio.Administradores;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 
 namespace Dominio.Servicios;
@@ -17,7 +18,7 @@ public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario
     public void CerrarSesion(int id)
     {
         if (!LaIdEsCorrecta(id))
-            throw new Exception("La sesión no existe.");
+            throw new SesionInvalidaException("La sesión no existe.");
 
         administradorSesion.CerrarSesion(id);
     }
@@ -31,7 +32,7 @@ public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario
     {
         var usuario = administradorSesion.ObtenerUsuario(id);
         if (usuario == null)
-            throw new Exception("La sesión no existe.");
+            throw new SesionInvalidaException("La sesión no existe.");
 
         return usuario;
     }

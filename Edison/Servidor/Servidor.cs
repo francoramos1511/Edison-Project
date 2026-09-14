@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Common;
 using Dominio.Administradores;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
 
@@ -78,6 +79,7 @@ class Servidor
                         AccionesMenu.RecibirArchivo(ndh, datosComando, "test");
                         break;*/
                     default:
+                        DespacharComandoAutenticado(ndh, comando, datosComando);
                         break;
                 }
             }
@@ -98,6 +100,38 @@ class Servidor
         lock (lockHilosClientes)
         {
             clientesConectados--;
+        }
+    }
+
+    static void DespacharComandoAutenticado(NetworkDataHelper ndh, Comando comando, byte[] datosComando)
+    {
+        if (datosComando.Length < sizeof(int))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
+            return;
+        }
+
+        int idSesion = BitConverter.ToInt32(datosComando, 0);
+        byte[] datosSinSesion = datosComando[sizeof(int)..];
+
+        Usuario usuario;
+        try
+        {
+            usuario = AccionesMenu.logicaSesion.ElUsuarioEstaValidado(idSesion);
+        }
+        catch (SesionInvalidaException)
+        {
+            ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
+            return;
+        }
+
+        switch (comando)
+        {
+            case Comando.CerrarSesion:
+                AccionesMenu.CerrarSesion(ndh, idSesion);
+                break;
+            default:
+                break;
         }
     }
 }
