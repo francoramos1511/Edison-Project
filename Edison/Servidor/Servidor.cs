@@ -139,6 +139,9 @@ class Servidor
             case Comando.BajaDeModelo:
                 AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.ConsultarVehiculo:
+                AccionesMenu.ConsultarVehiculo(ndh, usuario, datosSinSesion);
+                break;
             default:
                 break;
         }

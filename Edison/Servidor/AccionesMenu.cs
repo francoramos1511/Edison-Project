@@ -258,6 +258,41 @@ class AccionesMenu
         }
     }
 
+    public static void ConsultarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            DetalleModelo detalle = logicaModelo.ConsultarModelo(nombreModelo);
+            Modelo modelo = detalle.Modelo;
+            bool tieneImagen = modelo.Imagen != null;
+
+            string datosTexto = string.Join('偵', new[]
+            {
+                modelo.Nombre,
+                modelo.Descripcion,
+                modelo.Precio.ToString(CultureInfo.InvariantCulture),
+                modelo.FechaDeEntregaPrometida.ToString("o", CultureInfo.InvariantCulture),
+                modelo.StockInicial.ToString(),
+                detalle.UnidadesReservadas.ToString(),
+                detalle.UnidadesDisponibles.ToString(),
+                modelo.disponible ? "1" : "0",
+                tieneImagen ? "1" : "0"
+            });
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+
+            if (tieneImagen)
+                EnviarArchivo(ndh, modelo.Imagen!);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+    }
+
     private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);
