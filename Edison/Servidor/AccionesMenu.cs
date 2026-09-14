@@ -320,4 +320,45 @@ class AccionesMenu
             throw;
         }
     }
+
+    public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
+    {
+        FileInfo info = new FileInfo(rutaArchivo);
+        string nombreArchivo = info.Name;
+
+        byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
+        int largoMensaje = bufferMensaje.Length;
+        byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
+
+        ndh.EnviarMensaje(bufferLargoMensaje);
+        ndh.EnviarMensaje(bufferMensaje);
+
+        long largoArchivo = info.Length;
+        byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long desplazamiento = 0;
+        long parteActual = 1;
+
+        ndh.EnviarMensaje(bufferLargoArchivo);
+
+        using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
+        {
+            while (desplazamiento < largoArchivo)
+            {
+                int largoParte = parteActual == numPartes
+                    ? (int)(largoArchivo - desplazamiento)
+                    : Protocolo.MaxLargoParteArchivo;
+
+                Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                byte[] buffer = fsh.Leer(largoParte);
+                ndh.EnviarMensaje(buffer);
+
+                desplazamiento += largoParte;
+                parteActual++;
+            }
+        }
+
+        Console.WriteLine("Se envió el archivo");
+    }
 }
