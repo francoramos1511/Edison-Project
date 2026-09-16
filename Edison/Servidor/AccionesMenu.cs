@@ -320,4 +320,27 @@ class AccionesMenu
             throw;
         }
     }
+
+    public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles().ToList();
+        
+        string modelosString = string.Join("\n ", modelos.Select(m =>
+            $"""
+             {m.Nombre} 
+             {m.Descripcion} 
+             ${m.Precio} 
+             Stock: {m.StockInicial}
+             Disponible el: {m.FechaDeEntregaPrometida}
+             ---
+             """
+        ));
+        byte[] bufferModelos = Encoding.UTF8.GetBytes(modelosString);
+        ndh.EnviarRespuesta(CodigoResultado.Ok, bufferModelos);
+        
+        byte[] bufferLargoDatosComando = ndh.RecibirMensaje(sizeof(int));
+        int largoDatosComando = BitConverter.ToInt32(bufferLargoDatosComando);
+        byte[] datosComando = ndh.RecibirMensaje(largoDatosComando);
+        Console.WriteLine("datos comando: " + Encoding.UTF8.GetString(datosComando));
+    }
 }

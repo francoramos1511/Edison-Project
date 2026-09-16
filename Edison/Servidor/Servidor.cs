@@ -139,6 +139,9 @@ class Servidor
             case Comando.BajaDeModelo:
                 AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.GenerarReserva:
+                AccionesMenu.GenerarReserva(ndh, usuario, datosComando);
+                break;
             default:
                 break;
         }
