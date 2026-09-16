@@ -140,6 +140,7 @@ class Servidor
                 AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
                 break;
             default:
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
                 break;
         }
     }

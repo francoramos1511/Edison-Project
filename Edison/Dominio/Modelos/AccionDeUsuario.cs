@@ -12,6 +12,7 @@ public class AccionDeUsuario
 public enum TipoDeAccion
 {
     InicioDeSesion,
+    CierreDeSesion,
     ModeloCreado,
     ModeloModificado,
     ModeloEliminado,
