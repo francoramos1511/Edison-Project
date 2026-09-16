@@ -479,32 +479,50 @@ class AccionesMenuCliente
         (CodigoResultado codigo, byte[] datosRespuesta) =
             ndh.RecibirRespuesta();
 
+        string modelos = "";
         if (codigo == CodigoResultado.Ok)
-        {
-            string modelos = Encoding.UTF8.GetString(datosRespuesta);
-            Console.WriteLine(modelos);
-        }
+            modelos = Encoding.UTF8.GetString(datosRespuesta);
         else
-        {
             Console.WriteLine($"Error: {codigo}");
-        }
-        
+
+        Console.WriteLine("Seleccione un modelo para descargar la imagen");
+
         string nombreModeloAReservar = "";
         while (nombreModeloAReservar == "")
         {
-            Console.Write("Escriba el nombre del modelo a reservar o 'Filtrar´ Para filtrar los resultados: ");
-            nombreModeloAReservar = Console.ReadLine();
+            Console.WriteLine(modelos);
+
+            Console.Write(
+                "Escriba el nombre del modelo para ver más información de este o 'Filtrar´ Para filtrar los resultados: ");
+            nombreModeloAReservar = Console.ReadLine().Trim().ToLower();
+            if (nombreModeloAReservar == "filtrar")
+            {
+                Console.WriteLine("Seleccione opciones para filtrar (separar cada opcion con ,):");
+                Console.WriteLine("1. Filtrar por texto.");
+                Console.WriteLine("2. Filtrar por precio.");
+                Console.WriteLine("3. Filtrar por fecha.");
+                Console.WriteLine("4. Volver.");
+                string opcionesSeleccionadas = Console.ReadLine();
+                string[] opcionesPosibles = { "1", "2", "3" };
+
+                if (opcionesSeleccionadas == null || Array.IndexOf(opcionesPosibles, opcionesSeleccionadas) > 0)
+                {
+                    nombreModeloAReservar = "";
+                    continue;
+                }
+
+                ndh.EnviarMensaje(BitConverter.GetBytes("F".Length));
+                ndh.EnviarMensaje("F"u8.ToArray());
+                ndh.EnviarMensaje(BitConverter.GetBytes(opcionesSeleccionadas.Length));
+                ndh.EnviarMensaje(Encoding.UTF8.GetBytes(opcionesSeleccionadas));
+            }
         }
-        if (nombreModeloAReservar == "Filtrar")
-        {
-            Console.WriteLine("A implementar");
-        }
+
         Console.WriteLine($"Intentando reservar modelo {nombreModeloAReservar}...");
-        
+
         ndh.EnviarMensaje(BitConverter.GetBytes(nombreModeloAReservar.Length));
-        ndh.EnviarMensaje(ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombreModeloAReservar)));
-        
-        
+        ndh.EnviarMensaje(Encoding.UTF8.GetBytes(nombreModeloAReservar));
+
         return true;
     }
 }

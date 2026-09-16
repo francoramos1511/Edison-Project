@@ -19,7 +19,10 @@ class AccionesMenu
     private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
+
+    private static LogicaModelo logicaModelo =
+        new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
+
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -275,7 +278,8 @@ class AccionesMenu
             File.Delete(rutaImagen);
     }
 
-    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)
+    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo,
+        string? nuevoNombreParaArchivo)
     {
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
         string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
@@ -324,23 +328,66 @@ class AccionesMenu
     public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles().ToList();
-        
+
         string modelosString = string.Join("\n ", modelos.Select(m =>
             $"""
              {m.Nombre} 
              {m.Descripcion} 
              ${m.Precio} 
-             Stock: {m.StockInicial}
              Disponible el: {m.FechaDeEntregaPrometida}
              ---
              """
         ));
         byte[] bufferModelos = Encoding.UTF8.GetBytes(modelosString);
         ndh.EnviarRespuesta(CodigoResultado.Ok, bufferModelos);
-        
-        byte[] bufferLargoDatosComando = ndh.RecibirMensaje(sizeof(int));
-        int largoDatosComando = BitConverter.ToInt32(bufferLargoDatosComando);
-        byte[] datosComando = ndh.RecibirMensaje(largoDatosComando);
-        Console.WriteLine("datos comando: " + Encoding.UTF8.GetString(datosComando));
+
+        byte[] bufferLargoNombreModelo = ndh.RecibirMensaje(sizeof(int));
+        int largoNombreModelo = BitConverter.ToInt32(bufferLargoNombreModelo);
+        byte[] bufferNombreModelo = ndh.RecibirMensaje(largoNombreModelo);
+        string nombreModelo = Encoding.UTF8.GetString(bufferNombreModelo);
+        if (nombreModelo == "F")
+        {
+            Console.WriteLine($"Pidio filtro");
+                
+            byte[] bufferLargoOpciones = ndh.RecibirMensaje(sizeof(int));
+            int largoOpciones = BitConverter.ToInt32(bufferLargoOpciones);
+            byte[] bufferOpciones = ndh.RecibirMensaje(largoOpciones);
+            string opciones = Encoding.UTF8.GetString(bufferOpciones);
+            Array opcionesSeleccionadas = opciones.Split(',');
+
+            List<Modelo> listaModelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles();
+            if (Array.IndexOf(opcionesSeleccionadas, "1") > 0)
+            {
+                listaModelos = administradorDeModelos.ObtenerTodosLosModelosConTexto("a", listaModelos);
+            }
+
+            if (Array.IndexOf(opcionesSeleccionadas, "2") > 0)
+            {
+                listaModelos = administradorDeModelos.ObtenerTodosLosModelosRangoPrecio(0,0, listaModelos);
+            }
+
+            if (Array.IndexOf(opcionesSeleccionadas, "3") > 0)
+            {
+                listaModelos = administradorDeModelos.ObtenerTodosLosModelosConFechaDeEntregaAntesDe(new DateTime(), listaModelos);
+            }
+
+        }
+
+        Modelo? modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+        if (modelo is not null)
+        {
+            string datosModeloCompleto = $"""
+                                          {modelo.Nombre}
+                                          {modelo.Descripcion}
+                                          ${modelo.Precio}
+                                          Stock: {modelo.StockInicial}
+                                          Disponible el: {modelo.FechaDeEntregaPrometida}
+                                          """;
+            //Enviar mensaje
+        }
+        else
+        {
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
     }
 }
