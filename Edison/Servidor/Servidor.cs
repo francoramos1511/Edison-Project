@@ -143,6 +143,7 @@ class Servidor
                 AccionesMenu.GenerarReserva(ndh, usuario, datosComando);
                 break;
             default:
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
                 break;
         }
     }

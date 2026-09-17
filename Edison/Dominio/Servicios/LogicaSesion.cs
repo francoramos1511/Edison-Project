@@ -20,7 +20,10 @@ public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario
         if (!LaIdEsCorrecta(id))
             throw new SesionInvalidaException("La sesión no existe.");
 
+        Usuario usuario = ElUsuarioEstaValidado(id);
         administradorSesion.CerrarSesion(id);
+
+        logicaHistorial.RegistrarAccion(usuario, TipoDeAccion.CierreDeSesion);
     }
 
     public bool LaIdEsCorrecta(int id)
