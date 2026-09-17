@@ -13,7 +13,10 @@ class Servidor
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
     private static readonly object lockHilosClientes = new object();
+    private static readonly object lockClientesActivos = new object();
+    private static readonly List<NetworkDataHelper> clientesActivos = new List<NetworkDataHelper>();
     private static int clientesConectados = 0;
+    private static volatile bool cerrandoServidor = false;
 
     static void Main(string[] args)
     {
@@ -35,9 +38,21 @@ class Servidor
 
         Console.WriteLine("Esperando a que se conecten clientes...");
 
-        while (true)
+        Thread hiloConsola = new Thread(() => EscucharComandosConsola(socketServidor));
+        hiloConsola.IsBackground = true;
+        hiloConsola.Start();
+
+        while (!cerrandoServidor)
         {
-            Socket socketCliente = socketServidor.Accept();
+            Socket socketCliente;
+            try
+            {
+                socketCliente = socketServidor.Accept();
+            }
+            catch (SocketException)
+            {
+                break;
+            }
 
             lock (lockHilosClientes)
                 clientesConectados++;
@@ -47,12 +62,59 @@ class Servidor
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
         }
+
+        Console.WriteLine("El servidor dejó de aceptar nuevas conexiones.");
+
+        Console.WriteLine("Cerrando conexiones activas...");
+        DesconectarClientesActivos();
+
+        Console.WriteLine("Servidor apagado.");
+        Environment.Exit(0);
+    }
+
+    static void DesconectarClientesActivos()
+    {
+        List<NetworkDataHelper> clientes;
+        lock (lockClientesActivos)
+            clientes = new List<NetworkDataHelper>(clientesActivos);
+
+        foreach (NetworkDataHelper ndh in clientes)
+        {
+            try
+            {
+                ndh.Desconectar();
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    static void EscucharComandosConsola(Socket socketServidor)
+    {
+        string? comandoConsola;
+        while ((comandoConsola = Console.ReadLine()) != null)
+        {
+            if (comandoConsola.Trim().Equals("salir", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("Cerrando servidor...");
+                cerrandoServidor = true;
+                socketServidor.Close();
+                break;
+            }
+
+            Console.WriteLine("Comando no reconocido. Escriba \"salir\" para apagar el servidor.");
+        }
     }
 
     static void ManejarCliente(Socket socketCliente, int clienteId)
     {
         Console.WriteLine($"Se conectó el cliente {clienteId}, yaay");
         NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
+
+        lock (lockClientesActivos)
+            clientesActivos.Add(ndh);
+
         bool clienteConectado = true;
 
         do
@@ -95,7 +157,17 @@ class Servidor
         } while (clienteConectado);
 
         Console.WriteLine($"El cliente {clienteId} dijo chauchas");
-        ndh.Desconectar();
+
+        lock (lockClientesActivos)
+            clientesActivos.Remove(ndh);
+
+        try
+        {
+            ndh.Desconectar();
+        }
+        catch (Exception)
+        {
+        }
 
         lock (lockHilosClientes)
         {
@@ -138,6 +210,15 @@ class Servidor
                 break;
             case Comando.BajaDeModelo:
                 AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.ConsultarVehiculo:
+                AccionesMenu.ConsultarVehiculo(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.ConsultarReservas:
+                AccionesMenu.ConsultarReservas(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.Historial:
+                AccionesMenu.Historial(ndh, usuario, datosSinSesion);
                 break;
             default:
                 ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
