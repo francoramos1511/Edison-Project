@@ -56,3 +56,6 @@ CodeCoverage/
 TestResult.xml
 nunit-*.xml
 /Edison/lazygit.exe
+
+# macOS
+.DS_Store

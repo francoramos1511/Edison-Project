@@ -84,8 +84,9 @@ class Servidor
             {
                 ndh.Desconectar();
             }
-            catch (Exception)
+            catch (Exception e) when (e is SocketException or ObjectDisposedException)
             {
+                // El cliente puede haberse desconectado por su cuenta justo antes del shutdown.
             }
         }
     }
@@ -165,8 +166,9 @@ class Servidor
         {
             ndh.Desconectar();
         }
-        catch (Exception)
+        catch (Exception e) when (e is SocketException or ObjectDisposedException)
         {
+            // El servidor puede haber forzado el shutdown de este cliente en paralelo.
         }
 
         lock (lockHilosClientes)
@@ -221,6 +223,7 @@ class Servidor
                 AccionesMenu.Historial(ndh, usuario, datosSinSesion);
                 break;
             default:
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
                 break;
         }
     }
