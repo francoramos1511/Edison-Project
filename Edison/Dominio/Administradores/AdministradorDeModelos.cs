@@ -71,23 +71,26 @@ public class AdministradorDeModelos
         lock (_lock)
         {
             List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
-            return aFiltrar.FindAll(m => m.Nombre.Contains(busqueda) || m.Descripcion.Contains(busqueda));
+            return aFiltrar.FindAll(m => m.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                                         || m.Descripcion.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
         }
     }
 
-    public List<Modelo> ObtenerTodosLosModelosRangoPrecio(decimal? precioMin, decimal? precioMax)
+    public List<Modelo> ObtenerTodosLosModelosRangoPrecio(decimal? precioMin, decimal? precioMax, List<Modelo>? modelosYaFiltrados)
     {
         lock (_lock)
         {
-            return _modelos.FindAll(m => m.Precio >= (precioMin ?? 0) && m.Precio <= (precioMax ?? decimal.MaxValue));
+            List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
+            return aFiltrar.FindAll(m => m.Precio >= (precioMin ?? 0) && m.Precio <= (precioMax ?? decimal.MaxValue));
         }
     }
 
-    public List<Modelo> ObtenerTodosLosModelosConFechaDeEntregaAntesDe(DateTime fechaLimite)
+    public List<Modelo> ObtenerTodosLosModelosConFechaDeEntregaAntesDe(DateTime fechaLimite, List<Modelo>? modelosYaFiltrados)
     {
         lock (_lock)
         {
-            return _modelos.FindAll(m => m.FechaDeEntregaPrometida <= fechaLimite);
+            List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
+            return aFiltrar.FindAll(m => m.FechaDeEntregaPrometida <= fechaLimite);
         }
     }
 }

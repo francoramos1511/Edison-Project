@@ -25,11 +25,11 @@ public enum Comando
     BajaDeModelo,
     GenerarReserva,
     CancelarReserva,
+    VerReservas,
     BuscarVehiculo,
     Historial,
-    CerrarSesion,
     ConsultarVehiculo,
-    ConsultarReservas
+    CerrarSesion
 }
 
 public enum CodigoResultado

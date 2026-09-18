@@ -4,9 +4,9 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial, object lockModelosYReservas)
 {
-    private readonly object _lock = new();
+    private readonly object _lock = lockModelosYReservas;
 
     public Modelo AgregarModelo(Usuario creador, Modelo modelo)
     {
@@ -90,6 +90,27 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
             logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);
             return modeloEliminado;
+        }
+    }
+
+    public List<Modelo> BuscarModelos(string? texto, decimal? precioMinimo, decimal? precioMaximo,
+        DateTime? fechaDeEntregaLimite)
+    {
+        lock (_lock)
+        {
+            List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles();
+
+            if (!string.IsNullOrWhiteSpace(texto))
+                modelos = administradorDeModelos.ObtenerTodosLosModelosConTexto(texto, modelos);
+
+            if (precioMinimo.HasValue || precioMaximo.HasValue)
+                modelos = administradorDeModelos.ObtenerTodosLosModelosRangoPrecio(precioMinimo, precioMaximo, modelos);
+
+            if (fechaDeEntregaLimite.HasValue)
+                modelos = administradorDeModelos.ObtenerTodosLosModelosConFechaDeEntregaAntesDe(
+                    fechaDeEntregaLimite.Value, modelos);
+
+            return modelos;
         }
     }
 }

@@ -18,10 +18,11 @@ class AccionesMenu
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
     private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
     private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
+    private static readonly object lockModelosYReservas = new();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
-    private static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial, lockModelosYReservas);
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos, logicaHistorial, lockModelosYReservas);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -358,7 +359,8 @@ class AccionesMenu
             File.Delete(rutaImagen);
     }
 
-    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo, string? nuevoNombreParaArchivo)
+    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo,
+        string? nuevoNombreParaArchivo)
     {
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
         string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
@@ -404,6 +406,105 @@ class AccionesMenu
         }
     }
 
+    public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            Reserva reserva = logicaReserva.SolicitarReserva(usuario, nombreModelo);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void CancelarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string idReservaString = Encoding.UTF8.GetString(datos).Trim();
+
+        if (!int.TryParse(idReservaString, out int idReserva))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        try
+        {
+            Reserva reserva = logicaReserva.CancelarReserva(usuario, idReserva);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void BuscarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+            string texto = campos[0].Trim();
+            decimal? precioMinimo =
+                decimal.TryParse(campos[1], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal minimo)
+                    ? minimo
+                    : null;
+            decimal? precioMaximo =
+                decimal.TryParse(campos[2], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal maximo)
+                    ? maximo
+                    : null;
+            DateTime? fechaLimite =
+                DateTime.TryParse(campos[3], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fecha)
+                    ? fecha
+                    : null;
+
+            List<Modelo> modelos = logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
+
+            string modelosString = string.Join("\n ", modelos.Select(m =>
+                $"""
+             {m.Nombre} 
+             {m.Descripcion} 
+             ${m.Precio} 
+             Disponible el: {m.FechaDeEntregaPrometida}
+             ---
+             """
+            ));
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void VerReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
+    {
+        List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+
+        string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
+        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+    }
     public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
     {
         FileInfo info = new FileInfo(rutaArchivo);
@@ -443,5 +544,17 @@ class AccionesMenu
         }
 
         Console.WriteLine("Se envió el archivo");
+    }
+
+    private static string DescribirReserva(Reserva reserva)
+    {
+        return $"""
+                Reserva #{reserva.Id}
+                Modelo: {reserva.ModeloReservado.Nombre}
+                Estado: {reserva.Estado}
+                Fecha de creación: {reserva.FechaCreacion}
+                Última actualización: {reserva.FechaUltimaActualizacion}
+                ---
+                """;
     }
 }
