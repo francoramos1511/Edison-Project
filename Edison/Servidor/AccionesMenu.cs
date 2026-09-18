@@ -435,6 +435,7 @@ class AccionesMenu
                 Estado: {reserva.Estado}
                 Fecha de creación: {reserva.FechaCreacion}
                 Última actualización: {reserva.FechaUltimaActualizacion}
+                ---
                 """;
     }
 }
