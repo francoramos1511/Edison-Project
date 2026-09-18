@@ -92,4 +92,25 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             return modeloEliminado;
         }
     }
+
+    public List<Modelo> BuscarModelos(string? texto, decimal? precioMinimo, decimal? precioMaximo,
+        DateTime? fechaDeEntregaLimite)
+    {
+        lock (_lock)
+        {
+            List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles();
+
+            if (!string.IsNullOrWhiteSpace(texto))
+                modelos = administradorDeModelos.ObtenerTodosLosModelosConTexto(texto, modelos);
+
+            if (precioMinimo.HasValue || precioMaximo.HasValue)
+                modelos = administradorDeModelos.ObtenerTodosLosModelosRangoPrecio(precioMinimo, precioMaximo, modelos);
+
+            if (fechaDeEntregaLimite.HasValue)
+                modelos = administradorDeModelos.ObtenerTodosLosModelosConFechaDeEntregaAntesDe(
+                    fechaDeEntregaLimite.Value, modelos);
+
+            return modelos;
+        }
+    }
 }

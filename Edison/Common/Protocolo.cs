@@ -25,6 +25,7 @@ public enum Comando
     BajaDeModelo,
     GenerarReserva,
     CancelarReserva,
+    VerReservas,
     BuscarVehiculo,
     Historial,
     CerrarSesion

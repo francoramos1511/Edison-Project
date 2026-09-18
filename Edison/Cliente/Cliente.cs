@@ -10,7 +10,6 @@ class Cliente
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
     public static bool sesionIniciada = false;
-    private static bool buscandoVehiculo = false;
     public static int? sessionId = null;
 
     static void Main(string[] args)
@@ -125,11 +124,13 @@ class Cliente
                     salir = !AccionesMenuCliente.GenerarReserva(ndh);
                     break;
                 case Comando.CancelarReserva:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !AccionesMenuCliente.CancelarReserva(ndh);
+                    break;
+                case Comando.VerReservas:
+                    salir = !AccionesMenuCliente.VerReservas(ndh);
                     break;
                 case Comando.BuscarVehiculo:
-                    buscandoVehiculo = true;
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
                     break;
                 case Comando.Historial:
                     Console.WriteLine("TBA, sry UwU");
@@ -159,23 +160,16 @@ class Cliente
         }
         else
         {
-            if (!buscandoVehiculo)
-            {
-                Console.WriteLine("3. Dar de alta un modelo");
+            Console.WriteLine("3. Dar de alta un modelo");
                 Console.WriteLine("4. Modificar un modelo");
                 Console.WriteLine("5. Dar de baja un modelo");
                 Console.WriteLine("6. Generar Reserva");
                 Console.WriteLine("7. Cancelar Reserva");
-                Console.WriteLine("8. Buscar vehículos");
-                Console.WriteLine("9. Historial");
+                Console.WriteLine("8. Ver Reservas generadas");
+                Console.WriteLine("9. Buscar vehículos");
+                Console.WriteLine("10. Historial");
                 Console.WriteLine("0. Salir");
                 Console.Write("Seleccione una opción: ");
-            }
-            else
-            {
-                Console.WriteLine("-. A implementar");
-                Console.WriteLine("0. Salir");
-            }
         }
 
         //Console.WriteLine("3. Enviar archivo");

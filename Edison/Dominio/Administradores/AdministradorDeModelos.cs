@@ -71,7 +71,8 @@ public class AdministradorDeModelos
         lock (_lock)
         {
             List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
-            return aFiltrar.FindAll(m => m.Nombre.Contains(busqueda) || m.Descripcion.Contains(busqueda));
+            return aFiltrar.FindAll(m => m.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                                         || m.Descripcion.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
         }
     }
 

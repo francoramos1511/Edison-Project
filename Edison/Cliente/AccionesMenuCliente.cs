@@ -468,61 +468,213 @@ class AccionesMenuCliente
 
     internal static bool GenerarReserva(NetworkDataHelper ndh)
     {
-        byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
+        Console.Write("Nombre del modelo a reservar: ");
+        string nombreModelo = (Console.ReadLine() ?? "").Trim();
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombreModelo));
         byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
-        ndh.EnviarMensaje(bufferLargoDatosComando);
-        ndh.EnviarMensaje(datosComando);
-
-        Console.WriteLine("Estos son los modelos disponibles:");
-
-        (CodigoResultado codigo, byte[] datosRespuesta) =
-            ndh.RecibirRespuesta();
-
-        string modelos = "";
-        if (codigo == CodigoResultado.Ok)
-            modelos = Encoding.UTF8.GetString(datosRespuesta);
-        else
-            Console.WriteLine($"Error: {codigo}");
-
-        Console.WriteLine("Seleccione un modelo para descargar la imagen");
-
-        string nombreModeloAReservar = "";
-        while (nombreModeloAReservar == "")
+        try
         {
-            Console.WriteLine(modelos);
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
 
-            Console.Write(
-                "Escriba el nombre del modelo para ver más información de este o 'Filtrar´ Para filtrar los resultados: ");
-            nombreModeloAReservar = Console.ReadLine().Trim().ToLower();
-            if (nombreModeloAReservar == "filtrar")
+            Console.WriteLine("Solicitud enviada, la reserva queda pendiente. Esperando la respuesta del servidor...");
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
             {
-                Console.WriteLine("Seleccione opciones para filtrar (separar cada opcion con ,):");
-                Console.WriteLine("1. Filtrar por texto.");
-                Console.WriteLine("2. Filtrar por precio.");
-                Console.WriteLine("3. Filtrar por fecha.");
-                Console.WriteLine("4. Volver.");
-                string opcionesSeleccionadas = Console.ReadLine();
-                string[] opcionesPosibles = { "1", "2", "3" };
-
-                if (opcionesSeleccionadas == null || Array.IndexOf(opcionesPosibles, opcionesSeleccionadas) > 0)
-                {
-                    nombreModeloAReservar = "";
-                    continue;
-                }
-
-                ndh.EnviarMensaje(BitConverter.GetBytes("F".Length));
-                ndh.EnviarMensaje("F"u8.ToArray());
-                ndh.EnviarMensaje(BitConverter.GetBytes(opcionesSeleccionadas.Length));
-                ndh.EnviarMensaje(Encoding.UTF8.GetBytes(opcionesSeleccionadas));
+                case CodigoResultado.Ok:
+                    Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+                    break;
+                case CodigoResultado.ModeloNoEncontrado:
+                    Console.WriteLine("No existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    Cliente.sesionIniciada = false;
+                    Cliente.sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo generar la reserva.");
+                    break;
             }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool CancelarReserva(NetworkDataHelper ndh)
+    {
+        Console.Write("Id de la reserva a cancelar: ");
+        string idReserva = (Console.ReadLine() ?? "").Trim();
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(idReserva));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    Console.WriteLine("Reserva cancelada correctamente.");
+                    Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+                    break;
+                case CodigoResultado.NoAutorizado:
+                    Console.WriteLine("Solo el usuario que hizo la reserva puede cancelarla.");
+                    break;
+                case CodigoResultado.OperacionInvalida:
+                    Console.WriteLine(
+                        "No se pudo cancelar la reserva. Revisá el id: puede que no exista, o que la reserva ya esté cancelada o rechazada.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    Cliente.sesionIniciada = false;
+                    Cliente.sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo cancelar la reserva.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    internal static bool BuscarVehiculo(NetworkDataHelper ndh)
+    {
+        Console.WriteLine("Filtros de búsqueda (se combinan entre sí, enter para omitir cada uno):");
+        Console.Write("Texto en el nombre o la descripción: ");
+        string texto = (Console.ReadLine() ?? "").Trim();
+        string precioMinimo = LeerFiltroDecimal("Precio mínimo");
+        string precioMaximo = LeerFiltroDecimal("Precio máximo");
+        string fechaLimite = LeerFiltroFecha("Fecha de entrega máxima");
+
+        string datosTexto = string.Join('偵', new[]
+        {
+            texto,
+            precioMinimo,
+            precioMaximo,
+            fechaLimite
+        });
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    string modelos = Encoding.UTF8.GetString(datosRespuesta);
+                    Console.WriteLine(string.IsNullOrWhiteSpace(modelos)
+                        ? "No se encontraron vehículos con esos criterios."
+                        : modelos);
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    Cliente.sesionIniciada = false;
+                    Cliente.sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo realizar la búsqueda.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    public static bool VerReservas(NetworkDataHelper ndh)
+    {
+        byte[] datosComando = ConstruirDatosAutenticados(new byte[0]);
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    string reservas = Encoding.UTF8.GetString(datosRespuesta);
+                    Console.WriteLine(string.IsNullOrWhiteSpace(reservas)
+                        ? "Aun no tienes reservas generadas."
+                        : reservas);
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    Cliente.sesionIniciada = false;
+                    Cliente.sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo realizar la acción.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
+        }
+    }
+
+    private static string LeerFiltroDecimal(string etiqueta)
+    {
+        Console.Write($"{etiqueta}: ");
+        string entrada = (Console.ReadLine() ?? "").Trim();
+        if (entrada.Length == 0)
+            return "";
+
+        if (!decimal.TryParse(entrada, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal valor))
+        {
+            Console.WriteLine("Valor inválido, se omite este filtro.");
+            return "";
         }
 
-        Console.WriteLine($"Intentando reservar modelo {nombreModeloAReservar}...");
+        return valor.ToString(CultureInfo.InvariantCulture);
+    }
 
-        ndh.EnviarMensaje(BitConverter.GetBytes(nombreModeloAReservar.Length));
-        ndh.EnviarMensaje(Encoding.UTF8.GetBytes(nombreModeloAReservar));
+    private static string LeerFiltroFecha(string etiqueta)
+    {
+        Console.Write($"{etiqueta} (yyyy-MM-dd): ");
+        string entrada = (Console.ReadLine() ?? "").Trim();
+        if (entrada.Length == 0)
+            return "";
 
-        return true;
+        if (!DateTime.TryParse(entrada, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime valor))
+        {
+            Console.WriteLine("Fecha inválida, se omite este filtro.");
+            return "";
+        }
+
+        return valor.ToString("o", CultureInfo.InvariantCulture);
     }
 }

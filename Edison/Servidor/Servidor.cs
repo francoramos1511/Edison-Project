@@ -27,6 +27,10 @@ class Servidor
 
         IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
         int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
+        int tiempoDeEsperaDeReserva =
+            int.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveTiempoDeEsperaDeReserva));
+
+        AccionesMenu.logicaReserva.ConfigurarTiempoDeEspera(tiempoDeEsperaDeReserva);
 
         IPEndPoint localEndPoint = new IPEndPoint(ipServidor, puertoServidor);
 
@@ -140,9 +144,19 @@ class Servidor
                 AccionesMenu.BajaDeModelo(ndh, usuario, datosSinSesion);
                 break;
             case Comando.GenerarReserva:
-                AccionesMenu.GenerarReserva(ndh, usuario, datosComando);
+                AccionesMenu.GenerarReserva(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.CancelarReserva:
+                AccionesMenu.CancelarReserva(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.VerReservas:
+                AccionesMenu.VerReservas(ndh, usuario, datosSinSesion);
+                break;
+            case Comando.BuscarVehiculo:
+                AccionesMenu.BuscarVehiculo(ndh, usuario, datosSinSesion);
                 break;
             default:
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
                 break;
         }
     }

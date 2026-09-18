@@ -1,4 +1,5 @@
 using Dominio.Administradores;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 
 namespace Dominio.Servicios;
@@ -25,14 +26,16 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Logi
 
         lock (_lockDecision)
         {
-            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
-            reserva.Estado = modeloAReservar.StockInicial <= reservasActivas.Count
+            List<Reserva> otrasReservasActivas = administradorDeReservas
+                .ObtenerReservasActivasDeModelo(modeloAReservar.Nombre)
+                .FindAll(r => r.Id != reserva.Id);
+            reserva.Estado = modeloAReservar.StockInicial <= otrasReservasActivas.Count
                 ? EstadoReserva.Rechazada
                 : EstadoReserva.Confirmada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
             reserva = administradorDeReservas.ModificarReserva(reserva);
 
-            reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
+            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
             modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
         }
 
@@ -52,15 +55,17 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Logi
         tiempoDeEspera = nuevoTiempoDeEspera;
     }
 
-    public Reserva CancelarReserva(int idReserva)
+    public Reserva CancelarReserva(Usuario solicitante, int idReserva)
     {
         Reserva? reserva = administradorDeReservas.ObtenerReserva(idReserva);
         if (reserva == null)
-            throw new Exception("No se ha encontrado la reserva.");
+            throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+        if (reserva.UsuarioQueReservo.Nombre != solicitante.Nombre)
+            throw new NoAutorizadoException("Solo el usuario que hizo la reserva puede cancelarla.");
         if (reserva.Estado == EstadoReserva.Rechazada)
-            throw new Exception("La reserva fue rechazada, no es posible cancelarla.");
+            throw new OperacionInvalidaException("La reserva fue rechazada, no es posible cancelarla.");
         if (reserva.Estado == EstadoReserva.Cancelada)
-            throw new Exception("La reserva ya fue cancelada.");
+            throw new OperacionInvalidaException("La reserva ya fue cancelada.");
 
         lock (_lockDecision)
         {

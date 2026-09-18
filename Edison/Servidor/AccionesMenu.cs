@@ -22,7 +22,7 @@ class AccionesMenu
 
     private static LogicaModelo logicaModelo =
         new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
-
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -327,7 +327,79 @@ class AccionesMenu
 
     public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
-        List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles().ToList();
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            Modelo? modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            if (modelo is null)
+            {
+                ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+                return;
+            }
+
+            Reserva reserva = logicaReserva.SolicitarReserva(usuario, modelo);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void CancelarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string idReservaString = Encoding.UTF8.GetString(datos).Trim();
+
+        if (!int.TryParse(idReservaString, out int idReserva))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        try
+        {
+            Reserva reserva = logicaReserva.CancelarReserva(usuario, idReserva);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void BuscarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+            string texto = campos[0].Trim();
+            decimal? precioMinimo =
+                decimal.TryParse(campos[1], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal minimo)
+                    ? minimo
+                    : null;
+            decimal? precioMaximo =
+                decimal.TryParse(campos[2], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal maximo)
+                    ? maximo
+                    : null;
+            DateTime? fechaLimite =
+                DateTime.TryParse(campos[3], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fecha)
+                    ? fecha
+                    : null;
+
+            List<Modelo> modelos = logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
 
         string modelosString = string.Join("\n ", modelos.Select(m =>
             $"""
@@ -338,56 +410,31 @@ class AccionesMenu
              ---
              """
         ));
-        byte[] bufferModelos = Encoding.UTF8.GetBytes(modelosString);
-        ndh.EnviarRespuesta(CodigoResultado.Ok, bufferModelos);
-
-        byte[] bufferLargoNombreModelo = ndh.RecibirMensaje(sizeof(int));
-        int largoNombreModelo = BitConverter.ToInt32(bufferLargoNombreModelo);
-        byte[] bufferNombreModelo = ndh.RecibirMensaje(largoNombreModelo);
-        string nombreModelo = Encoding.UTF8.GetString(bufferNombreModelo);
-        if (nombreModelo == "F")
-        {
-            Console.WriteLine($"Pidio filtro");
-                
-            byte[] bufferLargoOpciones = ndh.RecibirMensaje(sizeof(int));
-            int largoOpciones = BitConverter.ToInt32(bufferLargoOpciones);
-            byte[] bufferOpciones = ndh.RecibirMensaje(largoOpciones);
-            string opciones = Encoding.UTF8.GetString(bufferOpciones);
-            Array opcionesSeleccionadas = opciones.Split(',');
-
-            List<Modelo> listaModelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles();
-            if (Array.IndexOf(opcionesSeleccionadas, "1") > 0)
-            {
-                listaModelos = administradorDeModelos.ObtenerTodosLosModelosConTexto("a", listaModelos);
-            }
-
-            if (Array.IndexOf(opcionesSeleccionadas, "2") > 0)
-            {
-                listaModelos = administradorDeModelos.ObtenerTodosLosModelosRangoPrecio(0,0, listaModelos);
-            }
-
-            if (Array.IndexOf(opcionesSeleccionadas, "3") > 0)
-            {
-                listaModelos = administradorDeModelos.ObtenerTodosLosModelosConFechaDeEntregaAntesDe(new DateTime(), listaModelos);
-            }
-
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
         }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
 
-        Modelo? modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
-        if (modelo is not null)
-        {
-            string datosModeloCompleto = $"""
-                                          {modelo.Nombre}
-                                          {modelo.Descripcion}
-                                          ${modelo.Precio}
-                                          Stock: {modelo.StockInicial}
-                                          Disponible el: {modelo.FechaDeEntregaPrometida}
-                                          """;
-            //Enviar mensaje
-        }
-        else
-        {
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
-        }
+    public static void VerReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
+    {
+        List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+
+        string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
+        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+    }
+
+    private static string DescribirReserva(Reserva reserva)
+    {
+        return $"""
+                Reserva #{reserva.Id}
+                Modelo: {reserva.ModeloReservado.Nombre}
+                Estado: {reserva.Estado}
+                Fecha de creación: {reserva.FechaCreacion}
+                Última actualización: {reserva.FechaUltimaActualizacion}
+                """;
     }
 }
