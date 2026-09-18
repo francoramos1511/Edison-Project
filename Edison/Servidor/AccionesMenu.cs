@@ -18,10 +18,11 @@ class AccionesMenu
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
     private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
     private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
+    private static readonly object lockModelosYReservas = new();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
-    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial, lockModelosYReservas);
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos, logicaHistorial, lockModelosYReservas);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -411,15 +412,13 @@ class AccionesMenu
 
         try
         {
-            Modelo? modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
-            if (modelo is null)
-            {
-                ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
-                return;
-            }
-
-            Reserva reserva = logicaReserva.SolicitarReserva(usuario, modelo);
+            Reserva reserva = logicaReserva.SolicitarReserva(usuario, nombreModelo);
             ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
         }
         catch (Exception e)
         {

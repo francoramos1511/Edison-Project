@@ -4,9 +4,9 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial, object lockModelosYReservas)
 {
-    private readonly object _lock = new();
+    private readonly object _lock = lockModelosYReservas;
 
     public Modelo AgregarModelo(Usuario creador, Modelo modelo)
     {

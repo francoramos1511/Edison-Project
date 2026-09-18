@@ -4,22 +4,31 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaReserva(AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial)
+public class LogicaReserva(AdministradorDeReservas administradorDeReservas, AdministradorDeModelos administradorDeModelos, LogicaHistorial logicaHistorial, object lockModelosYReservas)
 {
-    private readonly object _lockDecision = new();
+    private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
 
-    public Reserva SolicitarReserva(Usuario usuarioQueReservo, Modelo modeloAReservar)
+    public Reserva SolicitarReserva(Usuario usuarioQueReservo, string nombreModelo)
     {
-        Reserva reserva = new Reserva
+        Reserva reserva;
+        Modelo modeloAReservar;
+
+        lock (_lockDecision)
         {
-            UsuarioQueReservo = usuarioQueReservo,
-            ModeloReservado = modeloAReservar,
-            FechaCreacion = DateTime.Now,
-            FechaUltimaActualizacion = DateTime.Now,
-            Estado = EstadoReserva.Pendiente
-        };
-        reserva = administradorDeReservas.AgregarReserva(reserva);
+            modeloAReservar = administradorDeModelos.ObtenerModelo(nombreModelo)
+                               ?? throw new ModeloNoEncontradoException("Modelo no encontrado.");
+
+            reserva = new Reserva
+            {
+                UsuarioQueReservo = usuarioQueReservo,
+                ModeloReservado = modeloAReservar,
+                FechaCreacion = DateTime.Now,
+                FechaUltimaActualizacion = DateTime.Now,
+                Estado = EstadoReserva.Pendiente
+            };
+            reserva = administradorDeReservas.AgregarReserva(reserva);
+        }
         logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
 
         Thread.Sleep(tiempoDeEspera * 1000);
