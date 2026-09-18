@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Linq;
 using System.Text;
 using Common;
 using Dominio.Administradores;
@@ -19,10 +20,8 @@ class AccionesMenu
     private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-
-    private static LogicaModelo logicaModelo =
-        new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
-    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
+    private static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -261,6 +260,87 @@ class AccionesMenu
         }
     }
 
+    public static void ConsultarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            DetalleModelo detalle = logicaModelo.ConsultarModelo(nombreModelo);
+            Modelo modelo = detalle.Modelo;
+            bool tieneImagen = modelo.Imagen != null;
+
+            string datosTexto = string.Join('偵', new[]
+            {
+                modelo.Nombre,
+                modelo.Descripcion,
+                modelo.Precio.ToString(CultureInfo.InvariantCulture),
+                modelo.FechaDeEntregaPrometida.ToString("o", CultureInfo.InvariantCulture),
+                modelo.StockInicial.ToString(),
+                detalle.UnidadesReservadas.ToString(),
+                detalle.UnidadesDisponibles.ToString(),
+                modelo.disponible ? "1" : "0",
+                tieneImagen ? "1" : "0"
+            });
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+
+            if (tieneImagen)
+                EnviarArchivo(ndh, modelo.Imagen!);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+    }
+
+    public static void ConsultarReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+
+            string datosTexto = string.Join('\n', reservas.Select(reserva => string.Join('偵', new[]
+            {
+                reserva.Id.ToString(),
+                reserva.ModeloReservado.Nombre,
+                reserva.Estado.ToString(),
+                reserva.FechaCreacion.ToString("o", CultureInfo.InvariantCulture),
+                reserva.FechaUltimaActualizacion.ToString("o", CultureInfo.InvariantCulture)
+            })));
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            List<AccionDeUsuario> acciones = logicaHistorial.ObtenerHistorialDeUsuario(usuario);
+
+            string datosTexto = string.Join('\n', acciones.Select(accion => string.Join('偵', new[]
+            {
+                accion.Tipo.ToString(),
+                accion.Detalle ?? "",
+                accion.Fecha.ToString("o", CultureInfo.InvariantCulture)
+            })));
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
     private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);
@@ -401,15 +481,15 @@ class AccionesMenu
 
             List<Modelo> modelos = logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
 
-        string modelosString = string.Join("\n ", modelos.Select(m =>
-            $"""
+            string modelosString = string.Join("\n ", modelos.Select(m =>
+                $"""
              {m.Nombre} 
              {m.Descripcion} 
              ${m.Precio} 
              Disponible el: {m.FechaDeEntregaPrometida}
              ---
              """
-        ));
+            ));
             ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
         }
         catch (Exception e)
@@ -425,6 +505,46 @@ class AccionesMenu
 
         string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
         ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+    }
+    public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
+    {
+        FileInfo info = new FileInfo(rutaArchivo);
+        string nombreArchivo = info.Name;
+
+        byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
+        int largoMensaje = bufferMensaje.Length;
+        byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
+
+        ndh.EnviarMensaje(bufferLargoMensaje);
+        ndh.EnviarMensaje(bufferMensaje);
+
+        long largoArchivo = info.Length;
+        byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long desplazamiento = 0;
+        long parteActual = 1;
+
+        ndh.EnviarMensaje(bufferLargoArchivo);
+
+        using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
+        {
+            while (desplazamiento < largoArchivo)
+            {
+                int largoParte = parteActual == numPartes
+                    ? (int)(largoArchivo - desplazamiento)
+                    : Protocolo.MaxLargoParteArchivo;
+
+                Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                byte[] buffer = fsh.Leer(largoParte);
+                ndh.EnviarMensaje(buffer);
+
+                desplazamiento += largoParte;
+                parteActual++;
+            }
+        }
+
+        Console.WriteLine("Se envió el archivo");
     }
 
     private static string DescribirReserva(Reserva reserva)

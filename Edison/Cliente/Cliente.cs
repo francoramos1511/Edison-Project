@@ -8,6 +8,8 @@ namespace Cliente;
 
 class Cliente
 {
+    private const string CarpetaImagenesDescargadas = "ImagenesDescargadas";
+
     private static readonly SettingsManager settingsManager = new SettingsManager();
     public static bool sesionIniciada = false;
     public static int? sessionId = null;
@@ -133,7 +135,13 @@ class Cliente
                     salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
                     break;
                 case Comando.Historial:
-                    Console.WriteLine("TBA, sry UwU");
+                    salir = !Historial(ndh);
+                    break;
+                case Comando.ConsultarVehiculo:
+                    salir = !ConsultarVehiculo(ndh);
+                    break;
+                case Comando.ConsultarReservas:
+                    salir = !ConsultarReservas(ndh);
                     break;
                 /*case Comando.EnviarArchivo:
                     salir = !EnviarArchivo(ndh);
@@ -161,15 +169,17 @@ class Cliente
         else
         {
             Console.WriteLine("3. Dar de alta un modelo");
-                Console.WriteLine("4. Modificar un modelo");
-                Console.WriteLine("5. Dar de baja un modelo");
-                Console.WriteLine("6. Generar Reserva");
-                Console.WriteLine("7. Cancelar Reserva");
-                Console.WriteLine("8. Ver Reservas generadas");
-                Console.WriteLine("9. Buscar vehículos");
-                Console.WriteLine("10. Historial");
-                Console.WriteLine("0. Salir");
-                Console.Write("Seleccione una opción: ");
+            Console.WriteLine("4. Modificar un modelo");
+            Console.WriteLine("5. Dar de baja un modelo");
+            Console.WriteLine("6. Generar Reserva");
+            Console.WriteLine("7. Cancelar Reserva");
+            Console.WriteLine("8. Ver Reservas generadas");
+            Console.WriteLine("9. Buscar vehículos");
+            Console.WriteLine("10. Historial");
+            Console.WriteLine("11. Consultar vehículo");
+            Console.WriteLine("12. Cerrar Sesion");
+            Console.WriteLine("0. Salir");
+            Console.Write("Seleccione una opción: ");
         }
 
         //Console.WriteLine("3. Enviar archivo");
