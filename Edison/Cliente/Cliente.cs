@@ -8,11 +8,11 @@ namespace Cliente;
 
 class Cliente
 {
-    private const string CarpetaImagenesDescargadas = "ImagenesDescargadas";
+    internal const string CarpetaImagenesDescargadas = "ImagenesDescargadas";
+    internal static bool sesionIniciada = false;
+    internal static int? sessionId = null;
 
     private static readonly SettingsManager settingsManager = new SettingsManager();
-    public static bool sesionIniciada = false;
-    public static int? sessionId = null;
 
     static void Main(string[] args)
     {
@@ -135,16 +135,13 @@ class Cliente
                     salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
                     break;
                 case Comando.Historial:
-                    salir = !Historial(ndh);
+                    salir = !AccionesMenuCliente.Historial(ndh);
                     break;
                 case Comando.ConsultarVehiculo:
-                    salir = !ConsultarVehiculo(ndh);
-                    break;
-                case Comando.ConsultarReservas:
-                    salir = !ConsultarReservas(ndh);
+                    salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
                     break;
                 /*case Comando.EnviarArchivo:
-                    salir = !EnviarArchivo(ndh);
+                    salir = !AccionesMenuCliente.EnviarArchivo(ndh);
                     break;*/
                 default:
                     Console.WriteLine("Opción inválida");

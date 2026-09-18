@@ -21,7 +21,7 @@ class AccionesMenu
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
     private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial);
-    private static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, logicaHistorial);
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
