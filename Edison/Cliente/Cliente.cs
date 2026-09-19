@@ -101,51 +101,66 @@ class Cliente
                 break;
             }
 
-            switch (comando)
+            if (!sesionIniciada)
             {
-                case Comando.Registrar:
-                    salir = !AccionesMenuCliente.Registrar(ndh, out bool exitoRegistro);
-                    if (!salir && exitoRegistro)
-                        sesionIniciada = true;
-                    break;
-                case Comando.IniciarSesion:
-                    salir = !AccionesMenuCliente.IniciarSesion(ndh, out bool exitoLogin);
-                    if (!salir && exitoLogin)
-                        sesionIniciada = true;
-                    break;
-                case Comando.AltaDeModelo:
-                    salir = !AccionesMenuCliente.AltaDeModelo(ndh);
-                    break;
-                case Comando.ModificarModelo:
-                    salir = !AccionesMenuCliente.ModificarModelo(ndh);
-                    break;
-                case Comando.BajaDeModelo:
-                    salir = !AccionesMenuCliente.BajaDeModelo(ndh);
-                    break;
-                case Comando.GenerarReserva:
-                    salir = !AccionesMenuCliente.GenerarReserva(ndh);
-                    break;
-                case Comando.CancelarReserva:
-                    salir = !AccionesMenuCliente.CancelarReserva(ndh);
-                    break;
-                case Comando.VerReservas:
-                    salir = !AccionesMenuCliente.VerReservas(ndh);
-                    break;
-                case Comando.BuscarVehiculo:
-                    salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
-                    break;
-                case Comando.Historial:
-                    salir = !AccionesMenuCliente.Historial(ndh);
-                    break;
-                case Comando.ConsultarVehiculo:
-                    salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
-                    break;
-                /*case Comando.EnviarArchivo:
-                    salir = !AccionesMenuCliente.EnviarArchivo(ndh);
-                    break;*/
-                default:
-                    Console.WriteLine("Opción inválida");
-                    break;
+                switch (comando)
+                {
+                    case Comando.Registrar:
+                        salir = !AccionesMenuCliente.Registrar(ndh, out bool exitoRegistro);
+                        if (!salir && exitoRegistro)
+                            sesionIniciada = true;
+                        break;
+                    case Comando.IniciarSesion:
+                        salir = !AccionesMenuCliente.IniciarSesion(ndh, out bool exitoLogin);
+                        if (!salir && exitoLogin)
+                            sesionIniciada = true;
+                        break;
+                    default:
+                        Console.WriteLine("Opción inválida");
+                        break;
+                }
+            }
+            else
+            {
+                switch (comando)
+                {
+                    case Comando.AltaDeModelo:
+                        salir = !AccionesMenuCliente.AltaDeModelo(ndh);
+                        break;
+                    case Comando.ModificarModelo:
+                        salir = !AccionesMenuCliente.ModificarModelo(ndh);
+                        break;
+                    case Comando.BajaDeModelo:
+                        salir = !AccionesMenuCliente.BajaDeModelo(ndh);
+                        break;
+                    case Comando.GenerarReserva:
+                        salir = !AccionesMenuCliente.GenerarReserva(ndh);
+                        break;
+                    case Comando.CancelarReserva:
+                        salir = !AccionesMenuCliente.CancelarReserva(ndh);
+                        break;
+                    case Comando.VerReservas:
+                        salir = !AccionesMenuCliente.VerReservas(ndh);
+                        break;
+                    case Comando.BuscarVehiculo:
+                        salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
+                        break;
+                    case Comando.Historial:
+                        salir = !AccionesMenuCliente.Historial(ndh);
+                        break;
+                    case Comando.ConsultarVehiculo:
+                        salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
+                        break;
+                    case Comando.CerrarSesion:
+                        AccionesMenuCliente.CerrarSesion(ndh);
+                        break;
+                    /*case Comando.EnviarArchivo:
+                        salir = !AccionesMenuCliente.EnviarArchivo(ndh);
+                        break;*/
+                    default:
+                        Console.WriteLine("Opción inválida");
+                        break;
+                }
             }
         }
 
