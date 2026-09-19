@@ -87,12 +87,6 @@ class Cliente
                 break;
             }
 
-            if (numeroComando == 99)
-            {
-                //Agregar datos de prueba
-            }
-
-
             string comandoStringDatos = numeroComando.ToString("D2");
             byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
 
@@ -105,7 +99,12 @@ class Cliente
                 salir = true;
                 break;
             }
-
+            
+            if (numeroComando == 99)
+            {
+                AccionesMenuCliente.CargarDatosDePrueba(ndh);
+                continue;
+            }
             if (!sesionIniciada)
             {
                 switch (comando)
@@ -184,6 +183,7 @@ class Cliente
             Console.WriteLine("1. Registrarse");
             Console.WriteLine("2. Iniciar sesión");
             Console.WriteLine("0. Salir");
+            Console.WriteLine("99. Cargar datos de prueba");
             Console.Write("Seleccione una opción: ");
         }
         else
@@ -197,7 +197,8 @@ class Cliente
             Console.WriteLine("9. Buscar vehículos");
             Console.WriteLine("10. Historial");
             Console.WriteLine("11. Consultar vehículo");
-            Console.WriteLine("12. Cerrar Sesion");
+            Console.WriteLine("12. Rechazar Reserva");
+            Console.WriteLine("13. Cerrar Sesion");
             Console.WriteLine("0. Salir");
             Console.Write("Seleccione una opción: ");
         }

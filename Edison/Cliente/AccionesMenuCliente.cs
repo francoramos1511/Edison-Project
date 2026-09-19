@@ -879,7 +879,8 @@ class AccionesMenuCliente
                     Console.WriteLine("Solo el usuario dueño del modelo puede rechazar la reserva.");
                     break;
                 case CodigoResultado.OperacionInvalida:
-                    Console.WriteLine("No se pudo rechazar la reserva. Revisá el id: puede que no exista, o que la reserva ya esté cancelada o rechazada.");
+                    Console.WriteLine(
+                        "No se pudo rechazar la reserva. Revisá el id: puede que no exista, o que la reserva ya esté cancelada o rechazada.");
                     break;
                 case CodigoResultado.SesionInvalida:
                     Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
@@ -897,6 +898,28 @@ class AccionesMenuCliente
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
+        }
+    }
+
+    public static void CargarDatosDePrueba(NetworkDataHelper ndh)
+    {
+        try
+        {
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+
+            if (codigo == CodigoResultado.Ok)
+            {
+                Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+            }
+            else
+            {
+                Console.WriteLine("No se pudieron generar los datos de prueba.");
+                Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+            }
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
         }
     }
 }
