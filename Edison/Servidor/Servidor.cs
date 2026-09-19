@@ -223,6 +223,9 @@ class Servidor
             case Comando.CancelarReserva:
                 AccionesMenu.CancelarReserva(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.RechazarReserva:
+                AccionesMenu.RechazarReserva(ndh, usuario, datosSinSesion);
+                break;
             case Comando.VerReservas:
                 AccionesMenu.VerReservas(ndh, usuario, datosSinSesion);
                 break;

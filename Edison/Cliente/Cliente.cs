@@ -87,6 +87,11 @@ class Cliente
                 break;
             }
 
+            if (numeroComando == 99)
+            {
+                //Agregar datos de prueba
+            }
+
 
             string comandoStringDatos = numeroComando.ToString("D2");
             byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
@@ -153,6 +158,9 @@ class Cliente
                         break;
                     case Comando.CerrarSesion:
                         AccionesMenuCliente.CerrarSesion(ndh);
+                        break;
+                    case Comando.RechazarReserva:
+                        salir = !AccionesMenuCliente.RechazarReserva(ndh);
                         break;
                     /*case Comando.EnviarArchivo:
                         salir = !AccionesMenuCliente.EnviarArchivo(ndh);

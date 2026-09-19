@@ -724,7 +724,8 @@ class AccionesMenuCliente
                     if (tieneImagen)
                     {
                         Directory.CreateDirectory(Cliente.CarpetaImagenesDescargadas);
-                        string rutaImagen = RecibirArchivo(ndh, Path.Combine(Cliente.CarpetaImagenesDescargadas, nombreModelo));
+                        string rutaImagen = RecibirArchivo(ndh,
+                            Path.Combine(Cliente.CarpetaImagenesDescargadas, nombreModelo));
                         Console.WriteLine($"Imagen descargada en: {rutaImagen}");
                     }
 
@@ -780,7 +781,8 @@ class AccionesMenuCliente
                         string detalle = campos[1];
                         DateTime fecha = DateTime.Parse(campos[2], CultureInfo.InvariantCulture);
 
-                        Console.WriteLine($"[{fecha:yyyy-MM-dd HH:mm}] {tipo}{(string.IsNullOrEmpty(detalle) ? "" : $" - {detalle}")}");
+                        Console.WriteLine(
+                            $"[{fecha:yyyy-MM-dd HH:mm}] {tipo}{(string.IsNullOrEmpty(detalle) ? "" : $" - {detalle}")}");
                     }
 
                     break;
@@ -850,6 +852,51 @@ class AccionesMenuCliente
             Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
             File.Delete(nombreFinal);
             throw;
+        }
+    }
+
+    public static bool RechazarReserva(NetworkDataHelper ndh)
+    {
+        Console.Write("Id de la reserva a rechazar: ");
+        string idReserva = (Console.ReadLine() ?? "").Trim();
+
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(idReserva));
+        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
+
+        try
+        {
+            ndh.EnviarMensaje(bufferLargoDatosComando);
+            ndh.EnviarMensaje(datosComando);
+
+            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            switch (codigo)
+            {
+                case CodigoResultado.Ok:
+                    Console.WriteLine("Reserva rechazada correctamente.");
+                    Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+                    break;
+                case CodigoResultado.NoAutorizado:
+                    Console.WriteLine("Solo el usuario dueño del modelo puede rechazar la reserva.");
+                    break;
+                case CodigoResultado.OperacionInvalida:
+                    Console.WriteLine("No se pudo rechazar la reserva. Revisá el id: puede que no exista, o que la reserva ya esté cancelada o rechazada.");
+                    break;
+                case CodigoResultado.SesionInvalida:
+                    Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                    Cliente.sesionIniciada = false;
+                    Cliente.sessionId = null;
+                    break;
+                default:
+                    Console.WriteLine("No se pudo cancelar la reserva.");
+                    break;
+            }
+
+            return true;
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("Conexión interrumpida");
+            return false;
         }
     }
 }

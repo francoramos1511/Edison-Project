@@ -29,7 +29,8 @@ public enum Comando
     BuscarVehiculo,
     Historial,
     ConsultarVehiculo,
-    CerrarSesion
+    CerrarSesion,
+    RechazarReserva
 }
 
 public enum CodigoResultado
