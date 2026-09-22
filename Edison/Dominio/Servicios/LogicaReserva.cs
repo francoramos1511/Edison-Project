@@ -90,4 +90,31 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
         return reserva;
     }
+   
+    public Reserva RechazarReserva(Usuario solicitante, int idReserva)
+    {
+        Reserva? reserva = administradorDeReservas.ObtenerReserva(idReserva);
+        if (reserva == null)
+            throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+        if (reserva.ModeloReservado.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
+            throw new NoAutorizadoException("Solo el usuario que subio el modelo puede rechazar la reserva.");
+        if (reserva.Estado == EstadoReserva.Rechazada)
+            throw new OperacionInvalidaException("La reserva ya fue rechazada.");
+        if (reserva.Estado == EstadoReserva.Cancelada)
+            throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
+
+        lock (_lockDecision)
+        {
+            reserva.Estado = EstadoReserva.Rechazada;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            reserva = administradorDeReservas.ModificarReserva(reserva);
+
+            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
+            reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
+        }
+
+        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
+
+        return reserva;
+    }
 }

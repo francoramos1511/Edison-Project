@@ -87,7 +87,6 @@ class Cliente
                 break;
             }
 
-
             string comandoStringDatos = numeroComando.ToString("D2");
             byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
 
@@ -100,52 +99,75 @@ class Cliente
                 salir = true;
                 break;
             }
-
-            switch (comando)
+            
+            if (numeroComando == 99)
             {
-                case Comando.Registrar:
-                    salir = !AccionesMenuCliente.Registrar(ndh, out bool exitoRegistro);
-                    if (!salir && exitoRegistro)
-                        sesionIniciada = true;
-                    break;
-                case Comando.IniciarSesion:
-                    salir = !AccionesMenuCliente.IniciarSesion(ndh, out bool exitoLogin);
-                    if (!salir && exitoLogin)
-                        sesionIniciada = true;
-                    break;
-                case Comando.AltaDeModelo:
-                    salir = !AccionesMenuCliente.AltaDeModelo(ndh);
-                    break;
-                case Comando.ModificarModelo:
-                    salir = !AccionesMenuCliente.ModificarModelo(ndh);
-                    break;
-                case Comando.BajaDeModelo:
-                    salir = !AccionesMenuCliente.BajaDeModelo(ndh);
-                    break;
-                case Comando.GenerarReserva:
-                    salir = !AccionesMenuCliente.GenerarReserva(ndh);
-                    break;
-                case Comando.CancelarReserva:
-                    salir = !AccionesMenuCliente.CancelarReserva(ndh);
-                    break;
-                case Comando.VerReservas:
-                    salir = !AccionesMenuCliente.VerReservas(ndh);
-                    break;
-                case Comando.BuscarVehiculo:
-                    salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
-                    break;
-                case Comando.Historial:
-                    salir = !AccionesMenuCliente.Historial(ndh);
-                    break;
-                case Comando.ConsultarVehiculo:
-                    salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
-                    break;
-                /*case Comando.EnviarArchivo:
-                    salir = !AccionesMenuCliente.EnviarArchivo(ndh);
-                    break;*/
-                default:
-                    Console.WriteLine("Opción inválida");
-                    break;
+                AccionesMenuCliente.CargarDatosDePrueba(ndh);
+                continue;
+            }
+            if (!sesionIniciada)
+            {
+                switch (comando)
+                {
+                    case Comando.Registrar:
+                        salir = !AccionesMenuCliente.Registrar(ndh, out bool exitoRegistro);
+                        if (!salir && exitoRegistro)
+                            sesionIniciada = true;
+                        break;
+                    case Comando.IniciarSesion:
+                        salir = !AccionesMenuCliente.IniciarSesion(ndh, out bool exitoLogin);
+                        if (!salir && exitoLogin)
+                            sesionIniciada = true;
+                        break;
+                    default:
+                        Console.WriteLine("Opción inválida");
+                        break;
+                }
+            }
+            else
+            {
+                switch (comando)
+                {
+                    case Comando.AltaDeModelo:
+                        salir = !AccionesMenuCliente.AltaDeModelo(ndh);
+                        break;
+                    case Comando.ModificarModelo:
+                        salir = !AccionesMenuCliente.ModificarModelo(ndh);
+                        break;
+                    case Comando.BajaDeModelo:
+                        salir = !AccionesMenuCliente.BajaDeModelo(ndh);
+                        break;
+                    case Comando.GenerarReserva:
+                        salir = !AccionesMenuCliente.GenerarReserva(ndh);
+                        break;
+                    case Comando.CancelarReserva:
+                        salir = !AccionesMenuCliente.CancelarReserva(ndh);
+                        break;
+                    case Comando.VerReservas:
+                        salir = !AccionesMenuCliente.VerReservas(ndh);
+                        break;
+                    case Comando.BuscarVehiculo:
+                        salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
+                        break;
+                    case Comando.Historial:
+                        salir = !AccionesMenuCliente.Historial(ndh);
+                        break;
+                    case Comando.ConsultarVehiculo:
+                        salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
+                        break;
+                    case Comando.CerrarSesion:
+                        AccionesMenuCliente.CerrarSesion(ndh);
+                        break;
+                    case Comando.RechazarReserva:
+                        salir = !AccionesMenuCliente.RechazarReserva(ndh);
+                        break;
+                    /*case Comando.EnviarArchivo:
+                        salir = !AccionesMenuCliente.EnviarArchivo(ndh);
+                        break;*/
+                    default:
+                        Console.WriteLine("Opción inválida");
+                        break;
+                }
             }
         }
 
@@ -161,6 +183,7 @@ class Cliente
             Console.WriteLine("1. Registrarse");
             Console.WriteLine("2. Iniciar sesión");
             Console.WriteLine("0. Salir");
+            Console.WriteLine("99. Cargar datos de prueba");
             Console.Write("Seleccione una opción: ");
         }
         else
@@ -174,7 +197,8 @@ class Cliente
             Console.WriteLine("9. Buscar vehículos");
             Console.WriteLine("10. Historial");
             Console.WriteLine("11. Consultar vehículo");
-            Console.WriteLine("12. Cerrar Sesion");
+            Console.WriteLine("12. Rechazar Reserva");
+            Console.WriteLine("13. Cerrar Sesion");
             Console.WriteLine("0. Salir");
             Console.Write("Seleccione una opción: ");
         }

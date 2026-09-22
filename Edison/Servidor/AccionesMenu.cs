@@ -21,8 +21,13 @@ class AccionesMenu
     private static readonly object lockModelosYReservas = new();
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
-    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas, logicaHistorial, lockModelosYReservas);
-    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos, logicaHistorial, lockModelosYReservas);
+
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas,
+        logicaHistorial, lockModelosYReservas);
+
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos,
+        logicaHistorial, lockModelosYReservas);
+
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
 
@@ -33,9 +38,11 @@ class AccionesMenu
         string nombreDeUsuario = usuarioYContrasena[0].Trim();
         string contrasena = usuarioYContrasena[1];
 
-        Usuario usuario = new Usuario();
-        usuario.Nombre = nombreDeUsuario;
-        usuario.Contrasena = contrasena;
+        Usuario usuario = new Usuario
+        {
+            Nombre = nombreDeUsuario,
+            Contrasena = contrasena
+        };
 
         try
         {
@@ -64,9 +71,11 @@ class AccionesMenu
 
         try
         {
-            Usuario usuario = new Usuario();
-            usuario.Nombre = nombreUsuario;
-            usuario.Contrasena = contrasena;
+            Usuario usuario = new Usuario
+            {
+                Nombre = nombreUsuario,
+                Contrasena = contrasena
+            };
             Sesion sesion = logicaSesion.IniciarSesion(usuario);
             ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
         }
@@ -482,12 +491,12 @@ class AccionesMenu
 
             string modelosString = string.Join("\n ", modelos.Select(m =>
                 $"""
-             {m.Nombre} 
-             {m.Descripcion} 
-             ${m.Precio} 
-             Disponible el: {m.FechaDeEntregaPrometida}
-             ---
-             """
+                 {m.Nombre} 
+                 {m.Descripcion} 
+                 ${m.Precio} 
+                 Disponible el: {m.FechaDeEntregaPrometida}
+                 ---
+                 """
             ));
             ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
         }
@@ -505,6 +514,7 @@ class AccionesMenu
         string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
         ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
     }
+
     public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
     {
         FileInfo info = new FileInfo(rutaArchivo);
@@ -556,5 +566,270 @@ class AccionesMenu
                 Última actualización: {reserva.FechaUltimaActualizacion}
                 ---
                 """;
+    }
+
+    public static void RechazarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string idReservaString = Encoding.UTF8.GetString(datos).Trim();
+
+        if (!int.TryParse(idReservaString, out int idReserva))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        try
+        {
+            Reserva reserva = logicaReserva.RechazarReserva(usuario, idReserva);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void CargarDatosDePrueba(NetworkDataHelper ndh)
+    {
+        try
+        {
+            Console.WriteLine("Generando datos de prueba...");
+
+            Usuario usuario = new Usuario
+            {
+                Nombre = "AliceRabbit",
+                Contrasena = "3PowderedDelta"
+            };
+            Usuario usuario2 = new Usuario
+            {
+                Nombre = "Luca",
+                Contrasena = "GreatGonzales"
+            };
+            Usuario usuario3 = new Usuario
+            {
+                Nombre = "Maruzensky",
+                Contrasena = "supercar"
+            };
+            Usuario usuario4 = new Usuario
+            {
+                Nombre = "admin",
+                Contrasena = "admin"
+            };
+            administradorDeUsuarios.AgregarUsuario(usuario);
+            administradorDeUsuarios.AgregarUsuario(usuario2);
+            administradorDeUsuarios.AgregarUsuario(usuario3);
+            administradorDeUsuarios.AgregarUsuario(usuario4);
+
+            Modelo modelo1 = new Modelo
+            {
+                Nombre = "Toyota Corolla",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Toyota Corolla híbrido, modelo 2025, excelente rendimiento y bajo consumo.",
+                Precio = 28500m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 15),
+                StockInicial = 5,
+                Imagen = "Imagenes/Toyota Corolla.jpg",
+                disponible = true
+            };
+
+            Modelo modelo2 = new Modelo
+            {
+                Nombre = "Turbo Ship",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Hijo de Mama Mia y Mishipman con 13 corridas, 12 clásicos 5 ganadas y una en segundo.",
+                Precio = 3989406,
+                FechaDeEntregaPrometida = new DateTime(2026, 11, 1),
+                StockInicial = 3,
+                Imagen = "Imagenes/Turbo Ship.jpg",
+                disponible = true
+            };
+
+            Modelo modelo3 = new Modelo
+            {
+                Nombre = "Uno azul",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Vehículo azul con cuatro ruedas.",
+                Precio = 45000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 20),
+                StockInicial = 4,
+                Imagen = "Imagenes/Uno azul.png",
+                disponible = true
+            };
+
+            Modelo modelo4 = new Modelo
+            {
+                Nombre = "Volkswagen Golf",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Volkswagen Golf compacto, cómodo y práctico para uso urbano.",
+                Precio = 32000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 5),
+                StockInicial = 6,
+                disponible = true
+            };
+
+            Modelo modelo5 = new Modelo
+            {
+                Nombre = "Cangemovil",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Un vehículo en forma de Cangreburger que está construido con capas de ingredientes como una Cangreburger verdadera. Don Cangrejo lo usa para sus promociones.",
+                Precio = 58000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 12, 10),
+                StockInicial = 2,
+                Imagen = "Imagenes/ChevroletCamaro.jpg",
+                disponible = true
+            };
+
+            Modelo modelo6 = new Modelo
+            {
+                Nombre = "Nissan Leaf",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Vehículo eléctrico compacto, ideal para ciudad y trayectos diarios.",
+                Precio = 30000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 30),
+                StockInicial = 5,
+                Imagen = "Imagenes/Nissan Leaf.webp",
+                disponible = true
+            };
+
+            Modelo modelo7 = new Modelo
+            {
+                Nombre = "BMW M3",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Sedán deportivo de alto rendimiento con equipamiento premium.",
+                Precio = 75000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 1, 15),
+                StockInicial = 2,
+                Imagen = "Imagenes/BMWM3.jpg",
+                disponible = true
+            };
+
+            Modelo modelo8 = new Modelo
+            {
+                Nombre = "Fiat 500",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Vehículo compacto y económico, ideal para desplazamientos urbanos.",
+                Precio = 18000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 9, 30),
+                StockInicial = 8,
+                Imagen = "Imagenes/Fiat 500.jpg",
+                disponible = true
+            };
+
+            Modelo modelo9 = new Modelo
+            {
+                Nombre = "Porsche 911",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Deportivo de alta gama con excelentes prestaciones y diseño icónico.",
+                Precio = 120000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 2, 20),
+                StockInicial = 1,
+                disponible = true
+            };
+
+            Modelo modelo10 = new Modelo
+            {
+                Nombre = "Renault Zoe",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Vehículo eléctrico compacto, eficiente y económico.",
+                Precio = 27000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 11, 15),
+                StockInicial = 4,
+                Imagen = "Imagenes/Renault Zoe.jpg",
+                disponible = false
+            };
+            Modelo modelo11 = new Modelo
+            {
+                Nombre = "Lamborghini Countach LP5000 QV",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion =
+                    "Lamborghini Countach LP5000 QV, superdeportivo italiano con motor V12 de 5.2 litros y cuatro válvulas por cilindro.",
+                Precio = 350000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 3, 15),
+                StockInicial = 1,
+                Imagen = "Imagenes/Lamborghini Countach LP5000 QV.jpeg",
+                disponible = true
+            };
+            administradorDeModelos.AgregarModelo(modelo1);
+            administradorDeModelos.AgregarModelo(modelo2);
+            administradorDeModelos.AgregarModelo(modelo3);
+            administradorDeModelos.AgregarModelo(modelo4);
+            administradorDeModelos.AgregarModelo(modelo5);
+            administradorDeModelos.AgregarModelo(modelo6);
+            administradorDeModelos.AgregarModelo(modelo7);
+            administradorDeModelos.AgregarModelo(modelo8);
+            administradorDeModelos.AgregarModelo(modelo9);
+            administradorDeModelos.AgregarModelo(modelo10);
+            administradorDeModelos.AgregarModelo(modelo11);
+
+            Reserva reserva1 = new Reserva
+            {
+                UsuarioQueReservo = usuario2, 
+                ModeloReservado = modelo1,  
+                FechaCreacion = new DateTime(2026, 9, 15, 10, 30, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 15, 10, 30, 0),
+                Estado = EstadoReserva.Pendiente
+            };
+
+            Reserva reserva2 = new Reserva
+            {
+                UsuarioQueReservo = usuario3,
+                ModeloReservado = modelo2,  
+                FechaCreacion = new DateTime(2026, 9, 14, 14, 15, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 16, 9, 20, 0),
+                Estado = EstadoReserva.Confirmada
+            };
+
+            Reserva reserva3 = new Reserva
+            {
+                UsuarioQueReservo = usuario, 
+                ModeloReservado = modelo5,   
+                FechaCreacion = new DateTime(2026, 9, 10, 16, 45, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 12, 11, 10, 0),
+                Estado = EstadoReserva.Rechazada
+            };
+
+            Reserva reserva4 = new Reserva
+            {
+                UsuarioQueReservo = usuario2,
+                ModeloReservado = modelo3,  
+                FechaCreacion = new DateTime(2026, 9, 8, 12, 0, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 9, 18, 30, 0),
+                Estado = EstadoReserva.Cancelada
+            };
+
+            Reserva reserva5 = new Reserva
+            {
+                UsuarioQueReservo = usuario3,
+                ModeloReservado = modelo11,
+                FechaCreacion = new DateTime(2026, 9, 17, 20, 15, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 17, 20, 15, 0),
+                Estado = EstadoReserva.Pendiente
+            };
+
+            administradorDeReservas.AgregarReserva(reserva1);
+            administradorDeReservas.AgregarReserva(reserva2);
+            administradorDeReservas.AgregarReserva(reserva3);
+            administradorDeReservas.AgregarReserva(reserva4);
+            administradorDeReservas.AgregarReserva(reserva5);
+
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
     }
 }
