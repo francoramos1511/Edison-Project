@@ -135,10 +135,28 @@ class AccionesMenuCliente
         try
         {
             byte[] bufferComando = Encoding.UTF8.GetBytes(((int)Comando.CerrarSesion).ToString("D2"));
+            ndh.EnviarMensaje(bufferComando);
+        }
+        catch (SocketException)
+        {
+            Cliente.sessionId = null;
+            Cliente.sesionIniciada = false;
+            return;
+        }
+
+        CerrarSesionComandoYaEnviado(ndh);
+    }
+
+    internal static void CerrarSesionComandoYaEnviado(NetworkDataHelper ndh)
+    {
+        if (!Cliente.sessionId.HasValue)
+            return;
+
+        try
+        {
             byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
             byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
-            ndh.EnviarMensaje(bufferComando);
             ndh.EnviarMensaje(bufferLargoDatosComando);
             ndh.EnviarMensaje(datosComando);
             ndh.RecibirRespuesta();

@@ -156,7 +156,7 @@ class Cliente
                         salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
                         break;
                     case Comando.CerrarSesion:
-                        AccionesMenuCliente.CerrarSesion(ndh);
+                        AccionesMenuCliente.CerrarSesionComandoYaEnviado(ndh);
                         break;
                     case Comando.RechazarReserva:
                         salir = !AccionesMenuCliente.RechazarReserva(ndh);
