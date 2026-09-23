@@ -74,10 +74,10 @@ class Cliente
             {
                 numeroComando = int.Parse(comandoString!);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 Console.WriteLine("Comando no encontrado, por fávor intente de nuevo");
-                throw;
+                continue;
             }
 
             Comando comando = (Comando)numeroComando;
@@ -156,7 +156,7 @@ class Cliente
                         salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
                         break;
                     case Comando.CerrarSesion:
-                        AccionesMenuCliente.CerrarSesion(ndh);
+                        AccionesMenuCliente.CerrarSesionComandoYaEnviado(ndh);
                         break;
                     case Comando.RechazarReserva:
                         salir = !AccionesMenuCliente.RechazarReserva(ndh);
