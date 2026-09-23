@@ -74,10 +74,10 @@ class Cliente
             {
                 numeroComando = int.Parse(comandoString!);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 Console.WriteLine("Comando no encontrado, por fávor intente de nuevo");
-                throw;
+                continue;
             }
 
             Comando comando = (Comando)numeroComando;
