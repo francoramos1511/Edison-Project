@@ -1,4 +1,5 @@
 ﻿using System.Net.Sockets;
+using System.Text;
 
 namespace Common;
 
@@ -47,6 +48,17 @@ public class NetworkDataHelper
     {
         _socket.Shutdown(SocketShutdown.Both);
         _socket.Close();
+    }
+
+    public void EnviarComando(Comando comando, byte[] datos)
+    {
+        byte[] bufferComando = Encoding.UTF8.GetBytes(((int)comando).ToString("D2"));
+        byte[] bufferLargoDatos = BitConverter.GetBytes(datos.Length);
+
+        EnviarMensaje(bufferComando);
+        EnviarMensaje(bufferLargoDatos);
+        if (datos.Length > 0)
+            EnviarMensaje(datos);
     }
 
     public void EnviarRespuesta(CodigoResultado codigo, byte[]? datos = null)

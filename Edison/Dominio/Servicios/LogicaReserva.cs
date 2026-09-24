@@ -35,17 +35,22 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
         lock (_lockDecision)
         {
-            List<Reserva> otrasReservasActivas = administradorDeReservas
-                .ObtenerReservasActivasDeModelo(modeloAReservar.Nombre)
-                .FindAll(r => r.Id != reserva.Id);
-            reserva.Estado = modeloAReservar.StockInicial <= otrasReservasActivas.Count
-                ? EstadoReserva.Rechazada
-                : EstadoReserva.Confirmada;
-            reserva.FechaUltimaActualizacion = DateTime.Now;
-            reserva = administradorDeReservas.ModificarReserva(reserva);
+            // Durante la espera la reserva pudo haber sido cancelada por el usuario o rechazada
+            // por el dueño del modelo: en ese caso esa decisión se respeta.
+            if (reserva.Estado == EstadoReserva.Pendiente)
+            {
+                List<Reserva> otrasReservasActivas = administradorDeReservas
+                    .ObtenerReservasActivasDeModelo(modeloAReservar.Nombre)
+                    .FindAll(r => r.Id != reserva.Id);
+                reserva.Estado = modeloAReservar.StockInicial <= otrasReservasActivas.Count
+                    ? EstadoReserva.Rechazada
+                    : EstadoReserva.Confirmada;
+                reserva.FechaUltimaActualizacion = DateTime.Now;
+                reserva = administradorDeReservas.ModificarReserva(reserva);
 
-            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
-            modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
+                List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
+                modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
+            }
         }
 
         if (reserva.Estado == EstadoReserva.Confirmada)
@@ -66,18 +71,19 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
     public Reserva CancelarReserva(Usuario solicitante, int idReserva)
     {
-        Reserva? reserva = administradorDeReservas.ObtenerReserva(idReserva);
-        if (reserva == null)
-            throw new OperacionInvalidaException("No se ha encontrado la reserva.");
-        if (reserva.UsuarioQueReservo.Nombre != solicitante.Nombre)
-            throw new NoAutorizadoException("Solo el usuario que hizo la reserva puede cancelarla.");
-        if (reserva.Estado == EstadoReserva.Rechazada)
-            throw new OperacionInvalidaException("La reserva fue rechazada, no es posible cancelarla.");
-        if (reserva.Estado == EstadoReserva.Cancelada)
-            throw new OperacionInvalidaException("La reserva ya fue cancelada.");
-
+        Reserva? reserva;
         lock (_lockDecision)
         {
+            reserva = administradorDeReservas.ObtenerReserva(idReserva);
+            if (reserva == null)
+                throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+            if (reserva.UsuarioQueReservo.Nombre != solicitante.Nombre)
+                throw new NoAutorizadoException("Solo el usuario que hizo la reserva puede cancelarla.");
+            if (reserva.Estado == EstadoReserva.Rechazada)
+                throw new OperacionInvalidaException("La reserva fue rechazada, no es posible cancelarla.");
+            if (reserva.Estado == EstadoReserva.Cancelada)
+                throw new OperacionInvalidaException("La reserva ya fue cancelada.");
+
             reserva.Estado = EstadoReserva.Cancelada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
             reserva = administradorDeReservas.ModificarReserva(reserva);
@@ -93,18 +99,19 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
    
     public Reserva RechazarReserva(Usuario solicitante, int idReserva)
     {
-        Reserva? reserva = administradorDeReservas.ObtenerReserva(idReserva);
-        if (reserva == null)
-            throw new OperacionInvalidaException("No se ha encontrado la reserva.");
-        if (reserva.ModeloReservado.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
-            throw new NoAutorizadoException("Solo el usuario que subio el modelo puede rechazar la reserva.");
-        if (reserva.Estado == EstadoReserva.Rechazada)
-            throw new OperacionInvalidaException("La reserva ya fue rechazada.");
-        if (reserva.Estado == EstadoReserva.Cancelada)
-            throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
-
+        Reserva? reserva;
         lock (_lockDecision)
         {
+            reserva = administradorDeReservas.ObtenerReserva(idReserva);
+            if (reserva == null)
+                throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+            if (reserva.ModeloReservado.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
+                throw new NoAutorizadoException("Solo el usuario que subio el modelo puede rechazar la reserva.");
+            if (reserva.Estado == EstadoReserva.Rechazada)
+                throw new OperacionInvalidaException("La reserva ya fue rechazada.");
+            if (reserva.Estado == EstadoReserva.Cancelada)
+                throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
+
             reserva.Estado = EstadoReserva.Rechazada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
             reserva = administradorDeReservas.ModificarReserva(reserva);
@@ -113,7 +120,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
-        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
+        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
 
         return reserva;
     }

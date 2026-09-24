@@ -18,5 +18,6 @@ public enum TipoDeAccion
     ModeloEliminado,
     ReservaSolicitada,
     CompraRealizada,
-    ReservaCancelada
+    ReservaCancelada,
+    ReservaRechazada
 }

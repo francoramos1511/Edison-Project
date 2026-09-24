@@ -30,7 +30,8 @@ public enum Comando
     Historial,
     ConsultarVehiculo,
     RechazarReserva,
-    CerrarSesion
+    CerrarSesion,
+    CargarDatosDePrueba = 99
 }
 
 public enum CodigoResultado
