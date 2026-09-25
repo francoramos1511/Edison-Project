@@ -12,7 +12,7 @@ class AccionesMenuCliente
         exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
-        if (string.IsNullOrEmpty(nombreUsuario))
+        if (string.IsNullOrWhiteSpace(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
             return true;
@@ -28,13 +28,10 @@ class AccionesMenuCliente
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
         byte[] datosComando = Encoding.UTF8.GetBytes(usuarioYContrasena);
-        int largoDatosComando = datosComando.Length;
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(largoDatosComando);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.Registrar, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             exito = codigo == CodigoResultado.Ok;
@@ -68,7 +65,7 @@ class AccionesMenuCliente
         exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
-        if (string.IsNullOrEmpty(nombreUsuario))
+        if (string.IsNullOrWhiteSpace(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
             return true;
@@ -84,13 +81,10 @@ class AccionesMenuCliente
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
         byte[] datosComando = Encoding.UTF8.GetBytes(usuarioYContrasena);
-        int largoDatosComando = datosComando.Length;
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(largoDatosComando);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.IniciarSesion, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             exito = codigo == CodigoResultado.Ok;
@@ -127,78 +121,27 @@ class AccionesMenuCliente
         return datosCompletos;
     }
 
-    internal static void CerrarSesion(NetworkDataHelper ndh)
+    internal static bool CerrarSesion(NetworkDataHelper ndh)
     {
-        if (!Cliente.sessionId.HasValue)
-            return;
-
-        try
+        bool conectado = true;
+        if (Cliente.sessionId.HasValue)
         {
-            byte[] bufferComando = Encoding.UTF8.GetBytes(((int)Comando.CerrarSesion).ToString("D2"));
-            ndh.EnviarMensaje(bufferComando);
-        }
-        catch (SocketException)
-        {
-            Cliente.sessionId = null;
-            Cliente.sesionIniciada = false;
-            return;
-        }
-
-        CerrarSesionComandoYaEnviado(ndh);
-    }
-
-    internal static void CerrarSesionComandoYaEnviado(NetworkDataHelper ndh)
-    {
-        if (!Cliente.sessionId.HasValue)
-            return;
-
-        try
-        {
-            byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
-            byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
-
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
-            ndh.RecibirRespuesta();
-        }
-        catch (SocketException)
-        {
+            try
+            {
+                ndh.EnviarComando(Comando.CerrarSesion, ConstruirDatosAutenticados(Array.Empty<byte>()));
+                ndh.RecibirRespuesta();
+                Console.WriteLine("Sesión cerrada correctamente.");
+            }
+            catch (SocketException)
+            {
+                Console.WriteLine("Conexión interrumpida");
+                conectado = false;
+            }
         }
 
         Cliente.sessionId = null;
         Cliente.sesionIniciada = false;
-    }
-
-    internal static bool EnviarArchivo(NetworkDataHelper ndh)
-    {
-        try
-        {
-            Console.Write("Ingrese ruta del archivo: ");
-            string? rutaArchivo = Console.ReadLine();
-            if (rutaArchivo == null)
-            {
-                Console.WriteLine("La ruta no puede estar vacia.");
-                return true;
-            }
-
-            rutaArchivo = rutaArchivo.Trim().Trim('"');
-
-            if (!File.Exists(rutaArchivo))
-            {
-                Console.WriteLine("No encontramos el archivo. Por favor intenta nuevamente");
-                return true;
-            }
-
-            EnviarArchivoAdjunto(ndh, rutaArchivo);
-
-            Console.WriteLine("¡Se envió el archivo correctamente!");
-            return true;
-        }
-        catch (SocketException)
-        {
-            Console.WriteLine("Conexión interrumpida");
-            return false;
-        }
+        return conectado;
     }
 
     internal static bool ModificarModelo(NetworkDataHelper ndh)
@@ -216,9 +159,9 @@ class AccionesMenuCliente
 
         Console.Write("Nuevo precio: ");
         if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture,
-                out decimal precio))
+                out decimal precio) || precio < 0)
         {
-            Console.WriteLine("Precio inválido.");
+            Console.WriteLine("Precio inválido, debe ser un número mayor o igual a 0 (use punto para decimales).");
             return true;
         }
 
@@ -231,9 +174,9 @@ class AccionesMenuCliente
         }
 
         Console.Write("Nuevo stock inicial: ");
-        if (!int.TryParse(Console.ReadLine(), out int stockInicial))
+        if (!int.TryParse(Console.ReadLine(), out int stockInicial) || stockInicial <= 0)
         {
-            Console.WriteLine("Stock inválido.");
+            Console.WriteLine("Stock inválido, debe ser un entero mayor a 0.");
             return true;
         }
 
@@ -257,12 +200,10 @@ class AccionesMenuCliente
         });
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.ModificarModelo, datosComando);
 
             if (rutaImagen != null)
                 EnviarArchivoAdjunto(ndh, rutaImagen);
@@ -312,12 +253,10 @@ class AccionesMenuCliente
         }
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombre));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.BajaDeModelo, datosComando);
 
             (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -405,9 +344,9 @@ class AccionesMenuCliente
 
         Console.Write("Precio: ");
         if (!decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture,
-                out decimal precio))
+                out decimal precio) || precio < 0)
         {
-            Console.WriteLine("Precio inválido.");
+            Console.WriteLine("Precio inválido, debe ser un número mayor o igual a 0 (use punto para decimales).");
             return true;
         }
 
@@ -420,9 +359,9 @@ class AccionesMenuCliente
         }
 
         Console.Write("Stock inicial: ");
-        if (!int.TryParse(Console.ReadLine(), out int stockInicial))
+        if (!int.TryParse(Console.ReadLine(), out int stockInicial) || stockInicial <= 0)
         {
-            Console.WriteLine("Stock inválido.");
+            Console.WriteLine("Stock inválido, debe ser un entero mayor a 0.");
             return true;
         }
 
@@ -446,12 +385,10 @@ class AccionesMenuCliente
         });
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.AltaDeModelo, datosComando);
 
             if (rutaImagen != null)
                 EnviarArchivoAdjunto(ndh, rutaImagen);
@@ -464,6 +401,9 @@ class AccionesMenuCliente
                     break;
                 case CodigoResultado.ModeloExistente:
                     Console.WriteLine("Ya existe un modelo con ese nombre.");
+                    break;
+                case CodigoResultado.OperacionInvalida:
+                    Console.WriteLine("Datos inválidos: el precio no puede ser negativo y el stock debe ser mayor a 0.");
                     break;
                 case CodigoResultado.SesionInvalida:
                     Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
@@ -490,12 +430,10 @@ class AccionesMenuCliente
         string nombreModelo = (Console.ReadLine() ?? "").Trim();
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombreModelo));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.GenerarReserva, datosComando);
 
             Console.WriteLine("Solicitud enviada, la reserva queda pendiente. Esperando la respuesta del servidor...");
 
@@ -533,12 +471,10 @@ class AccionesMenuCliente
         string idReserva = (Console.ReadLine() ?? "").Trim();
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(idReserva));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.CancelarReserva, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -591,12 +527,10 @@ class AccionesMenuCliente
         });
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(datosTexto));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.BuscarVehiculo, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -629,12 +563,10 @@ class AccionesMenuCliente
     public static bool VerReservas(NetworkDataHelper ndh)
     {
         byte[] datosComando = ConstruirDatosAutenticados(new byte[0]);
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.VerReservas, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -708,12 +640,10 @@ class AccionesMenuCliente
         }
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombre));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.ConsultarVehiculo, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -773,12 +703,10 @@ class AccionesMenuCliente
     internal static bool Historial(NetworkDataHelper ndh)
     {
         byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.Historial, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -879,12 +807,10 @@ class AccionesMenuCliente
         string idReserva = (Console.ReadLine() ?? "").Trim();
 
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(idReserva));
-        byte[] bufferLargoDatosComando = BitConverter.GetBytes(datosComando.Length);
 
         try
         {
-            ndh.EnviarMensaje(bufferLargoDatosComando);
-            ndh.EnviarMensaje(datosComando);
+            ndh.EnviarComando(Comando.RechazarReserva, datosComando);
 
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
@@ -906,7 +832,7 @@ class AccionesMenuCliente
                     Cliente.sessionId = null;
                     break;
                 default:
-                    Console.WriteLine("No se pudo cancelar la reserva.");
+                    Console.WriteLine("No se pudo rechazar la reserva.");
                     break;
             }
 
@@ -919,25 +845,32 @@ class AccionesMenuCliente
         }
     }
 
-    public static void CargarDatosDePrueba(NetworkDataHelper ndh)
+    public static bool CargarDatosDePrueba(NetworkDataHelper ndh)
     {
         try
         {
+            ndh.EnviarComando(Comando.CargarDatosDePrueba, Array.Empty<byte>());
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
 
             if (codigo == CodigoResultado.Ok)
             {
                 Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
             }
+            else if (codigo == CodigoResultado.OperacionInvalida)
+            {
+                Console.WriteLine("Los datos de prueba ya fueron cargados.");
+            }
             else
             {
                 Console.WriteLine("No se pudieron generar los datos de prueba.");
-                Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
             }
+
+            return true;
         }
         catch (SocketException)
         {
             Console.WriteLine("Conexión interrumpida");
+            return false;
         }
     }
 }

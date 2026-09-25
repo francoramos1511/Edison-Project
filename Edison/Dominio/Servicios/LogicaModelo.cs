@@ -15,6 +15,12 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             if (administradorDeModelos.ObtenerModelo(modelo.Nombre) != null)
                 throw new ModeloExistenteException("Ya existe un modelo con ese nombre.");
 
+            if (modelo.Precio < 0)
+                throw new OperacionInvalidaException("El precio no puede ser negativo.");
+
+            if (modelo.StockInicial <= 0)
+                throw new OperacionInvalidaException("El stock inicial debe ser mayor a 0.");
+
             modelo.UsuarioQueLoCreo = creador;
             modelo.disponible = true;
 
@@ -37,6 +43,9 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
 
             if (!modeloActual.disponible)
                 throw new OperacionInvalidaException("No se puede modificar un modelo sin unidades disponibles.");
+
+            if (modeloModificado.Precio < 0)
+                throw new OperacionInvalidaException("El precio no puede ser negativo.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
             if (modeloModificado.StockInicial != modeloActual.StockInicial && modeloModificado.StockInicial <= reservasActivas.Count)

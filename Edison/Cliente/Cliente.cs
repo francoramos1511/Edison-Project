@@ -87,22 +87,10 @@ class Cliente
                 break;
             }
 
-            string comandoStringDatos = numeroComando.ToString("D2");
-            byte[] bufferComando = Encoding.UTF8.GetBytes(comandoStringDatos);
-
-            try
+            // El comando se envía dentro de cada acción, recién después de validar (si no, se desincroniza el protocolo).
+            if (comando == Comando.CargarDatosDePrueba)
             {
-                ndh.EnviarMensaje(bufferComando);
-            }
-            catch (Exception e)
-            {
-                salir = true;
-                break;
-            }
-            
-            if (numeroComando == 99)
-            {
-                AccionesMenuCliente.CargarDatosDePrueba(ndh);
+                salir = !AccionesMenuCliente.CargarDatosDePrueba(ndh);
                 continue;
             }
             if (!sesionIniciada)
@@ -156,7 +144,7 @@ class Cliente
                         salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
                         break;
                     case Comando.CerrarSesion:
-                        AccionesMenuCliente.CerrarSesionComandoYaEnviado(ndh);
+                        salir = !AccionesMenuCliente.CerrarSesion(ndh);
                         break;
                     case Comando.RechazarReserva:
                         salir = !AccionesMenuCliente.RechazarReserva(ndh);
@@ -172,7 +160,14 @@ class Cliente
         }
 
         Console.WriteLine("Cerrando sesión... ¡nos vemos!");
-        ndh.Desconectar();
+        try
+        {
+            ndh.Desconectar();
+        }
+        catch (SocketException)
+        {
+            Console.WriteLine("La conexión con el servidor ya estaba cerrada.");
+        }
     }
 
     static void ImprimirMenu()

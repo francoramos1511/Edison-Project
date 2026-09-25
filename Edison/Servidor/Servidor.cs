@@ -130,11 +130,6 @@ class Servidor
                 string comandoString = Encoding.UTF8.GetString(bufferComando);
                 Comando comando = (Comando)int.Parse(comandoString);
 
-                if (comandoString == "99")
-                {
-                    AccionesMenu.CargarDatosDePrueba(ndh);
-                }
-
                 byte[] bufferLargoDatosComando = ndh.RecibirMensaje(sizeof(int));
                 int largoDatosComando = BitConverter.ToInt32(bufferLargoDatosComando);
                 byte[] datosComando = ndh.RecibirMensaje(largoDatosComando);
@@ -146,6 +141,9 @@ class Servidor
                         break;
                     case Comando.IniciarSesion:
                         AccionesMenu.IniciarSesion(ndh, datosComando);
+                        break;
+                    case Comando.CargarDatosDePrueba:
+                        AccionesMenu.CargarDatosDePrueba(ndh);
                         break;
                     /*case Comando.EnviarArchivo:
                         AccionesMenu.RecibirArchivo(ndh, datosComando, "test");

@@ -151,6 +151,12 @@ class AccionesMenu
             BorrarImagenSiExiste(imagenGuardada);
             ndh.EnviarRespuesta(CodigoResultado.ModeloExistente);
         }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
@@ -274,35 +280,40 @@ class AccionesMenu
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
+        DetalleModelo detalle;
         try
         {
-            DetalleModelo detalle = logicaModelo.ConsultarModelo(nombreModelo);
-            Modelo modelo = detalle.Modelo;
-            bool tieneImagen = modelo.Imagen != null;
-
-            string datosTexto = string.Join('偵', new[]
-            {
-                modelo.Nombre,
-                modelo.Descripcion,
-                modelo.Precio.ToString(CultureInfo.InvariantCulture),
-                modelo.FechaDeEntregaPrometida.ToString("o", CultureInfo.InvariantCulture),
-                modelo.StockInicial.ToString(),
-                detalle.UnidadesReservadas.ToString(),
-                detalle.UnidadesDisponibles.ToString(),
-                modelo.disponible ? "1" : "0",
-                tieneImagen ? "1" : "0"
-            });
-
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
-
-            if (tieneImagen)
-                EnviarArchivo(ndh, modelo.Imagen!);
+            detalle = logicaModelo.ConsultarModelo(nombreModelo);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
             ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            return;
         }
+
+        Modelo modelo = detalle.Modelo;
+        bool tieneImagen = modelo.Imagen != null && File.Exists(modelo.Imagen);
+
+        string datosTexto = string.Join('偵', new[]
+        {
+            modelo.Nombre,
+            modelo.Descripcion,
+            modelo.Precio.ToString(CultureInfo.InvariantCulture),
+            modelo.FechaDeEntregaPrometida.ToString("o", CultureInfo.InvariantCulture),
+            modelo.StockInicial.ToString(),
+            detalle.UnidadesReservadas.ToString(),
+            detalle.UnidadesDisponibles.ToString(),
+            modelo.disponible ? "1" : "0",
+            tieneImagen ? "1" : "0"
+        });
+
+        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+
+        // Si el envío de la imagen falla después del Ok, no se manda otra respuesta:
+        // la excepción corta la conexión en vez de desincronizar el protocolo.
+        if (tieneImagen)
+            EnviarArchivo(ndh, modelo.Imagen!);
     }
 
     public static void ConsultarReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
@@ -359,7 +370,27 @@ class AccionesMenu
         int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
         byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
 
-        return RecibirArchivo(ndh, datosNombreArchivo, Path.Combine(CarpetaImagenes, nombreModelo));
+        // Nombre único: si la operación falla, borrar la imagen recibida no toca la imagen actual del modelo.
+        string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
+        return RecibirArchivo(ndh, datosNombreArchivo,
+            Path.Combine(CarpetaImagenes, $"{nombreSeguro}_{Guid.NewGuid():N}"));
+    }
+
+    // Copia la imagen a la carpeta de imágenes de modelos, para que dar de baja o modificar
+    // un modelo de prueba no borre el archivo original.
+    private static string? CopiarImagenDePrueba(string archivo, string nombreModelo)
+    {
+        string origen = Path.Combine(AppContext.BaseDirectory, CarpetaImagenesDePrueba, archivo);
+        if (!File.Exists(origen))
+        {
+            Console.WriteLine($"No se encontró la imagen de prueba {origen}, el modelo queda sin imagen.");
+            return null;
+        }
+
+        Directory.CreateDirectory(CarpetaImagenes);
+        string destino = Path.Combine(CarpetaImagenes, nombreModelo + Path.GetExtension(archivo));
+        File.Copy(origen, destino, true);
+        return destino;
     }
 
     private static void BorrarImagenSiExiste(string? rutaImagen)
@@ -600,8 +631,23 @@ class AccionesMenu
         }
     }
 
+    private const string CarpetaImagenesDePrueba = "Imagenes de prueba";
+    private static readonly object lockDatosDePrueba = new();
+    private static bool datosDePruebaCargados = false;
+
     public static void CargarDatosDePrueba(NetworkDataHelper ndh)
     {
+        lock (lockDatosDePrueba)
+        {
+            if (datosDePruebaCargados)
+            {
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+                return;
+            }
+
+            datosDePruebaCargados = true;
+        }
+
         try
         {
             Console.WriteLine("Generando datos de prueba...");
@@ -639,7 +685,7 @@ class AccionesMenu
                 Precio = 28500m,
                 FechaDeEntregaPrometida = new DateTime(2026, 10, 15),
                 StockInicial = 5,
-                Imagen = "Imagenes/Toyota Corolla.jpg",
+                Imagen = CopiarImagenDePrueba("Toyota Corolla.webp", "Toyota Corolla"),
                 disponible = true
             };
 
@@ -651,7 +697,7 @@ class AccionesMenu
                 Precio = 3989406,
                 FechaDeEntregaPrometida = new DateTime(2026, 11, 1),
                 StockInicial = 3,
-                Imagen = "Imagenes/Turbo Ship.jpg",
+                Imagen = CopiarImagenDePrueba("Turbo Ship.jpg", "Turbo Ship"),
                 disponible = true
             };
 
@@ -663,7 +709,7 @@ class AccionesMenu
                 Precio = 45000m,
                 FechaDeEntregaPrometida = new DateTime(2026, 10, 20),
                 StockInicial = 4,
-                Imagen = "Imagenes/Uno azul.png",
+                Imagen = CopiarImagenDePrueba("Uno azul.png", "Uno azul"),
                 disponible = true
             };
 
@@ -686,7 +732,7 @@ class AccionesMenu
                 Precio = 58000m,
                 FechaDeEntregaPrometida = new DateTime(2026, 12, 10),
                 StockInicial = 2,
-                Imagen = "Imagenes/ChevroletCamaro.jpg",
+                Imagen = CopiarImagenDePrueba("Cangemovil.webp", "Cangemovil"),
                 disponible = true
             };
 
@@ -698,7 +744,7 @@ class AccionesMenu
                 Precio = 30000m,
                 FechaDeEntregaPrometida = new DateTime(2026, 10, 30),
                 StockInicial = 5,
-                Imagen = "Imagenes/Nissan Leaf.webp",
+                Imagen = CopiarImagenDePrueba("Nissan Leaf.webp", "Nissan Leaf"),
                 disponible = true
             };
 
@@ -710,7 +756,6 @@ class AccionesMenu
                 Precio = 75000m,
                 FechaDeEntregaPrometida = new DateTime(2027, 1, 15),
                 StockInicial = 2,
-                Imagen = "Imagenes/BMWM3.jpg",
                 disponible = true
             };
 
@@ -722,7 +767,7 @@ class AccionesMenu
                 Precio = 18000m,
                 FechaDeEntregaPrometida = new DateTime(2026, 9, 30),
                 StockInicial = 8,
-                Imagen = "Imagenes/Fiat 500.jpg",
+                Imagen = CopiarImagenDePrueba("Fiat 500.jpg", "Fiat 500"),
                 disponible = true
             };
 
@@ -745,7 +790,7 @@ class AccionesMenu
                 Precio = 27000m,
                 FechaDeEntregaPrometida = new DateTime(2026, 11, 15),
                 StockInicial = 4,
-                Imagen = "Imagenes/Renault Zoe.jpg",
+                Imagen = CopiarImagenDePrueba("Renault Zoe.jpg", "Renault Zoe"),
                 disponible = false
             };
             Modelo modelo11 = new Modelo
@@ -757,7 +802,7 @@ class AccionesMenu
                 Precio = 350000m,
                 FechaDeEntregaPrometida = new DateTime(2027, 3, 15),
                 StockInicial = 1,
-                Imagen = "Imagenes/Lamborghini Countach LP5000 QV.jpeg",
+                Imagen = CopiarImagenDePrueba("Lamborghini Countach LP5000 QV.jpeg", "Lamborghini Countach LP5000 QV"),
                 disponible = true
             };
             administradorDeModelos.AgregarModelo(modelo1);
@@ -823,6 +868,9 @@ class AccionesMenu
             administradorDeReservas.AgregarReserva(reserva4);
             administradorDeReservas.AgregarReserva(reserva5);
 
+            foreach (Modelo modelo in administradorDeModelos.ObtenerTodosLosModelos())
+                modelo.disponible = modelo.StockInicial >
+                                    administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre).Count;
 
             ndh.EnviarRespuesta(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
         }
