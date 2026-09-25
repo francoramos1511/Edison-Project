@@ -33,13 +33,18 @@ public class AdministradorDeModelos
     {
         lock (_lock)
         {
-            var index = _modelos.FindIndex(r => r.Nombre == modelo.Nombre);
-            if (index == -1) throw new Exception("Modelo no encontrado.");
+            var modeloActual = _modelos.FirstOrDefault(m => m.Nombre == modelo.Nombre)
+                               ?? throw new Exception("Modelo no encontrado.");
 
-            _modelos[index] = modelo;
+            // Se actualiza el mismo objeto: las reservas existentes lo referencian.
+            modeloActual.Descripcion = modelo.Descripcion;
+            modeloActual.Precio = modelo.Precio;
+            modeloActual.FechaDeEntregaPrometida = modelo.FechaDeEntregaPrometida;
+            modeloActual.StockInicial = modelo.StockInicial;
+            modeloActual.Imagen = modelo.Imagen;
+            modeloActual.disponible = modelo.disponible;
+            return modeloActual;
         }
-
-        return modelo;
     }
 
     public List<Modelo> ObtenerTodosLosModelos()
