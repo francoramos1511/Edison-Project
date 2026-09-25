@@ -36,7 +36,6 @@ public class AdministradorDeModelos
             var modeloActual = _modelos.FirstOrDefault(m => m.Nombre == modelo.Nombre)
                                ?? throw new Exception("Modelo no encontrado.");
 
-            // Se actualiza el mismo objeto: las reservas existentes lo referencian.
             modeloActual.Descripcion = modelo.Descripcion;
             modeloActual.Precio = modelo.Precio;
             modeloActual.FechaDeEntregaPrometida = modelo.FechaDeEntregaPrometida;

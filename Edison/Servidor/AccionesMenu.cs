@@ -310,8 +310,6 @@ class AccionesMenu
 
         ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
 
-        // Si el envío de la imagen falla después del Ok, no se manda otra respuesta:
-        // la excepción corta la conexión en vez de desincronizar el protocolo.
         if (tieneImagen)
             EnviarArchivo(ndh, modelo.Imagen!);
     }
@@ -346,14 +344,11 @@ class AccionesMenu
         int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
         byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
 
-        // Nombre único: si la operación falla, borrar la imagen recibida no toca la imagen actual del modelo.
         string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
         return RecibirArchivo(ndh, datosNombreArchivo,
             Path.Combine(CarpetaImagenes, $"{nombreSeguro}_{Guid.NewGuid():N}"));
     }
 
-    // Copia la imagen a la carpeta de imágenes de modelos, para que dar de baja o modificar
-    // un modelo de prueba no borre el archivo original.
     private static string? CopiarImagenDePrueba(string archivo, string nombreModelo)
     {
         string origen = Path.Combine(AppContext.BaseDirectory, CarpetaImagenesDePrueba, archivo);
