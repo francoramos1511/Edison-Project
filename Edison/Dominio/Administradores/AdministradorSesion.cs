@@ -12,7 +12,11 @@ public class AdministradorSesion
     {
         lock (_lock)
         {
-            Sesion sesion = UsuarioYaInicioSesion(usuario) ?? new Sesion
+            Sesion? sesionExistente = UsuarioYaInicioSesion(usuario);
+            if (sesionExistente != null)
+                return sesionExistente;
+
+            Sesion sesion = new Sesion
             {
                 Id = _siguienteId++,
                 UsuarioQueInicioSesion = usuario
