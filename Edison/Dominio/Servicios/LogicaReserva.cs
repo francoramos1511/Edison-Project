@@ -39,10 +39,11 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             // por el dueño del modelo: en ese caso esa decisión se respeta.
             if (reserva.Estado == EstadoReserva.Pendiente)
             {
-                List<Reserva> otrasReservasActivas = administradorDeReservas
-                    .ObtenerReservasActivasDeModelo(modeloAReservar.Nombre)
-                    .FindAll(r => r.Id != reserva.Id);
-                reserva.Estado = modeloAReservar.StockInicial <= otrasReservasActivas.Count
+                // Solo las reservas confirmadas ocupan stock: las pendientes todavía no fueron decididas.
+                List<Reserva> reservasConfirmadas = administradorDeReservas
+                    .ObtenerReservasDeModelo(modeloAReservar.Nombre)
+                    .FindAll(r => r.Estado == EstadoReserva.Confirmada);
+                reserva.Estado = modeloAReservar.StockInicial <= reservasConfirmadas.Count
                     ? EstadoReserva.Rechazada
                     : EstadoReserva.Confirmada;
                 reserva.FechaUltimaActualizacion = DateTime.Now;
