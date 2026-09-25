@@ -16,6 +16,7 @@ class Servidor
     private static readonly object lockClientesActivos = new object();
     private static readonly List<NetworkDataHelper> clientesActivos = new List<NetworkDataHelper>();
     private static int clientesConectados = 0;
+    private static int siguienteIdCliente = 0;
     private static volatile bool cerrandoServidor = false;
 
     static void Main(string[] args)
@@ -58,11 +59,13 @@ class Servidor
                 break;
             }
 
+            int clienteId;
             lock (lockHilosClientes)
+            {
                 clientesConectados++;
+                clienteId = ++siguienteIdCliente;
+            }
 
-
-            int clienteId = clientesConectados;
             Thread t = new Thread(() => ManejarCliente(socketCliente, clienteId));
             t.Start();
         }
