@@ -316,30 +316,6 @@ class AccionesMenu
             EnviarArchivo(ndh, modelo.Imagen!);
     }
 
-    public static void ConsultarReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
-    {
-        try
-        {
-            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
-
-            string datosTexto = string.Join('\n', reservas.Select(reserva => string.Join('偵', new[]
-            {
-                reserva.Id.ToString(),
-                reserva.ModeloReservado.Nombre,
-                reserva.Estado.ToString(),
-                reserva.FechaCreacion.ToString("o", CultureInfo.InvariantCulture),
-                reserva.FechaUltimaActualizacion.ToString("o", CultureInfo.InvariantCulture)
-            })));
-
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
-        }
-    }
-
     public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         try
