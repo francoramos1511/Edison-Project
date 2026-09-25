@@ -87,8 +87,7 @@ class Cliente
                 break;
             }
 
-            // Cada acción envía el comando junto con sus datos recién cuando pasaron las validaciones,
-            // así una opción o un dato inválido nunca deja al servidor esperando un mensaje incompleto.
+            // El comando se envía dentro de cada acción, recién después de validar (si no, se desincroniza el protocolo).
             if (comando == Comando.CargarDatosDePrueba)
             {
                 salir = !AccionesMenuCliente.CargarDatosDePrueba(ndh);
@@ -165,9 +164,9 @@ class Cliente
         {
             ndh.Desconectar();
         }
-        catch (Exception e) when (e is SocketException or ObjectDisposedException)
+        catch (SocketException)
         {
-            // El servidor pudo haber cerrado la conexión antes.
+            Console.WriteLine("La conexión con el servidor ya estaba cerrada.");
         }
     }
 
