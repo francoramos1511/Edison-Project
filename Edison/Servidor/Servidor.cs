@@ -148,9 +148,6 @@ class Servidor
                     case Comando.CargarDatosDePrueba:
                         AccionesMenu.CargarDatosDePrueba(ndh);
                         break;
-                    /*case Comando.EnviarArchivo:
-                        AccionesMenu.RecibirArchivo(ndh, datosComando, "test");
-                        break;*/
                     default:
                         DespacharComandoAutenticado(ndh, comando, datosComando);
                         break;

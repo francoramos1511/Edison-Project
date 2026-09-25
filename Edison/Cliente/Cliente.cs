@@ -149,9 +149,6 @@ class Cliente
                     case Comando.RechazarReserva:
                         salir = !AccionesMenuCliente.RechazarReserva(ndh);
                         break;
-                    /*case Comando.EnviarArchivo:
-                        salir = !AccionesMenuCliente.EnviarArchivo(ndh);
-                        break;*/
                     default:
                         Console.WriteLine("Opción inválida");
                         break;
