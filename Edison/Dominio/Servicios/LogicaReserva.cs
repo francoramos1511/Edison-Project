@@ -35,11 +35,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
         lock (_lockDecision)
         {
-            // Durante la espera la reserva pudo haber sido cancelada por el usuario o rechazada
-            // por el dueño del modelo: en ese caso esa decisión se respeta.
             if (reserva.Estado == EstadoReserva.Pendiente)
             {
-                // Solo las reservas confirmadas ocupan stock: las pendientes todavía no fueron decididas.
                 List<Reserva> reservasConfirmadas = administradorDeReservas
                     .ObtenerReservasDeModelo(modeloAReservar.Nombre)
                     .FindAll(r => r.Estado == EstadoReserva.Confirmada);

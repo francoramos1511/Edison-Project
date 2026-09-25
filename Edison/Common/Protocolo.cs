@@ -3,7 +3,7 @@
 public class Protocolo
 {
     public const int LargoComando = 2;
-    public const int MaxLargoParteArchivo = 1024; //1K
+    public const int MaxLargoParteArchivo = 1024;
     public const int LargoDeLargoArchivo = sizeof(long);
 
     public static long CalcularCantidadDePartes(long largoArchivo)

@@ -93,7 +93,6 @@ class Servidor
             }
             catch (Exception e) when (e is SocketException or ObjectDisposedException)
             {
-                // El cliente puede haberse desconectado por su cuenta justo antes del shutdown.
             }
         }
     }
@@ -175,7 +174,6 @@ class Servidor
         }
         catch (Exception e) when (e is SocketException or ObjectDisposedException)
         {
-            // El servidor puede haber forzado el shutdown de este cliente en paralelo.
         }
 
         lock (lockHilosClientes)

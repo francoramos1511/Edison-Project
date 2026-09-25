@@ -87,7 +87,6 @@ class Cliente
                 break;
             }
 
-            // El comando se envía dentro de cada acción, recién después de validar (si no, se desincroniza el protocolo).
             if (comando == Comando.CargarDatosDePrueba)
             {
                 salir = !AccionesMenuCliente.CargarDatosDePrueba(ndh);
@@ -194,7 +193,5 @@ class Cliente
             Console.WriteLine("0. Salir");
             Console.Write("Seleccione una opción: ");
         }
-
-        //Console.WriteLine("3. Enviar archivo");
     }
 }
