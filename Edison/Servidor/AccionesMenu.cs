@@ -103,6 +103,11 @@ class AccionesMenu
             Console.WriteLine(e.Message);
             ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
         }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
     }
 
     public static void AltaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
