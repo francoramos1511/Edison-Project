@@ -103,6 +103,11 @@ class AccionesMenu
             Console.WriteLine(e.Message);
             ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
         }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
     }
 
     public static void AltaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
@@ -511,10 +516,18 @@ class AccionesMenu
 
     public static void VerReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
     {
-        List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+        try
+        {
+            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
 
-        string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
-        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+            string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
     }
 
     public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
