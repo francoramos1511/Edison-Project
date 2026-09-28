@@ -1,0 +1,893 @@
+﻿using System.Globalization;
+using System.Linq;
+using System.Text;
+using Common;
+using Dominio.Administradores;
+using Dominio.Excepciones;
+using Dominio.Modelos;
+using Dominio.Servicios;
+
+namespace Servidor;
+
+class AccionesMenu
+{
+    private const string CarpetaImagenes = "Imagenes";
+
+    private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
+    private static AdministradorSesion administradorSesion = new AdministradorSesion();
+    private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
+    private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
+    private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
+    private static readonly object lockModelosYReservas = new();
+    private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
+    private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
+
+    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas,
+        logicaHistorial, lockModelosYReservas);
+
+    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos,
+        logicaHistorial, lockModelosYReservas);
+
+    internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
+
+
+    public static void Registrar(NetworkDataHelper ndh, byte[] datos)
+    {
+        string datosString = Encoding.UTF8.GetString(datos);
+        string[] usuarioYContrasena = datosString.Split('偵');
+        string nombreDeUsuario = usuarioYContrasena[0].Trim();
+        string contrasena = usuarioYContrasena[1];
+
+        Usuario usuario = new Usuario
+        {
+            Nombre = nombreDeUsuario,
+            Contrasena = contrasena
+        };
+
+        try
+        {
+            usuario = logicaUsuario.CrearCuenta(usuario);
+            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+        }
+        catch (UsuarioExistenteException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.UsuarioExistente);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void IniciarSesion(NetworkDataHelper ndh, byte[] datos)
+    {
+        string datosString = Encoding.UTF8.GetString(datos);
+        string[] usuarioYContrasena = datosString.Split('偵');
+        string nombreUsuario = usuarioYContrasena[0].Trim();
+        string contrasena = usuarioYContrasena[1];
+
+        try
+        {
+            Usuario usuario = new Usuario
+            {
+                Nombre = nombreUsuario,
+                Contrasena = contrasena
+            };
+            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+        }
+        catch (CredencialesInvalidasException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.CredencialesInvalidas);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void CerrarSesion(NetworkDataHelper ndh, int idSesion)
+    {
+        try
+        {
+            logicaSesion.CerrarSesion(idSesion);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (SesionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void AltaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+        string nombre = campos[0].Trim();
+        string descripcion = campos[1];
+        decimal precio = decimal.Parse(campos[2], CultureInfo.InvariantCulture);
+        DateTime fechaEntrega = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+        int stockInicial = int.Parse(campos[4]);
+        bool tieneImagen = campos[5] == "1";
+
+        string? imagenGuardada = null;
+        if (tieneImagen)
+        {
+            try
+            {
+                imagenGuardada = RecibirImagenDeModelo(ndh, nombre);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                return;
+            }
+        }
+
+        try
+        {
+            Modelo modelo = new Modelo
+            {
+                Nombre = nombre,
+                Descripcion = descripcion,
+                Precio = precio,
+                FechaDeEntregaPrometida = fechaEntrega,
+                StockInicial = stockInicial,
+                Imagen = imagenGuardada
+            };
+
+            logicaModelo.AgregarModelo(usuario, modelo);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloExistenteException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloExistente);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenGuardada);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void ModificarModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+        string nombre = campos[0].Trim();
+        string descripcion = campos[1];
+        decimal precio = decimal.Parse(campos[2], CultureInfo.InvariantCulture);
+        DateTime fechaEntrega = DateTime.Parse(campos[3], CultureInfo.InvariantCulture);
+        int stockInicial = int.Parse(campos[4]);
+        bool reemplazaImagen = campos[5] == "1";
+
+        string? imagenAnterior = null;
+        try
+        {
+            imagenAnterior = logicaModelo.ConsultarModelo(nombre).Modelo.Imagen;
+        }
+        catch (Exception)
+        {
+        }
+
+        string? imagenNueva = null;
+        if (reemplazaImagen)
+        {
+            try
+            {
+                imagenNueva = RecibirImagenDeModelo(ndh, nombre);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                return;
+            }
+        }
+
+        try
+        {
+            Modelo modeloModificado = new Modelo
+            {
+                Nombre = nombre,
+                Descripcion = descripcion,
+                Precio = precio,
+                FechaDeEntregaPrometida = fechaEntrega,
+                StockInicial = stockInicial,
+                Imagen = imagenNueva
+            };
+
+            logicaModelo.ModificarModelo(usuario, modeloModificado);
+
+            if (reemplazaImagen && imagenAnterior != null && imagenAnterior != imagenNueva)
+                BorrarImagenSiExiste(imagenAnterior);
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            BorrarImagenSiExiste(imagenNueva);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void BajaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            Modelo modeloEliminado = logicaModelo.EliminarModelo(usuario, nombreModelo);
+            BorrarImagenSiExiste(modeloEliminado.Imagen);
+            ndh.EnviarRespuesta(CodigoResultado.Ok);
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void ConsultarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        DetalleModelo detalle;
+        try
+        {
+            detalle = logicaModelo.ConsultarModelo(nombreModelo);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            return;
+        }
+
+        Modelo modelo = detalle.Modelo;
+        bool tieneImagen = modelo.Imagen != null && File.Exists(modelo.Imagen);
+
+        string datosTexto = string.Join('偵', new[]
+        {
+            modelo.Nombre,
+            modelo.Descripcion,
+            modelo.Precio.ToString(CultureInfo.InvariantCulture),
+            modelo.FechaDeEntregaPrometida.ToString("o", CultureInfo.InvariantCulture),
+            modelo.StockInicial.ToString(),
+            detalle.UnidadesReservadas.ToString(),
+            detalle.UnidadesDisponibles.ToString(),
+            modelo.disponible ? "1" : "0",
+            tieneImagen ? "1" : "0"
+        });
+
+        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+    }
+
+    public static void DescargarImagen(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        string? rutaImagen;
+        try
+        {
+            rutaImagen = logicaModelo.ConsultarModelo(nombreModelo).Modelo.Imagen;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            return;
+        }
+
+        if (rutaImagen == null || !File.Exists(rutaImagen))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        ndh.EnviarRespuesta(CodigoResultado.Ok);
+        EnviarArchivo(ndh, rutaImagen);
+    }
+
+    public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            List<AccionDeUsuario> acciones = logicaHistorial.ObtenerHistorialDeUsuario(usuario);
+
+            string datosTexto = string.Join('\n', acciones.Select(accion => string.Join('偵', new[]
+            {
+                accion.Tipo.ToString(),
+                accion.Detalle ?? "",
+                accion.Fecha.ToString("o", CultureInfo.InvariantCulture)
+            })));
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
+    {
+        Directory.CreateDirectory(CarpetaImagenes);
+
+        byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(sizeof(int));
+        int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
+        byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
+
+        string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
+        return RecibirArchivo(ndh, datosNombreArchivo,
+            Path.Combine(CarpetaImagenes, $"{nombreSeguro}_{Guid.NewGuid():N}"));
+    }
+
+    private static string? CopiarImagenDePrueba(string archivo, string nombreModelo)
+    {
+        string origen = Path.Combine(AppContext.BaseDirectory, CarpetaImagenesDePrueba, archivo);
+        if (!File.Exists(origen))
+        {
+            Console.WriteLine($"No se encontró la imagen de prueba {origen}, el modelo queda sin imagen.");
+            return null;
+        }
+
+        Directory.CreateDirectory(CarpetaImagenes);
+        string destino = Path.Combine(CarpetaImagenes, nombreModelo + Path.GetExtension(archivo));
+        File.Copy(origen, destino, true);
+        return destino;
+    }
+
+    private static void BorrarImagenSiExiste(string? rutaImagen)
+    {
+        if (rutaImagen != null && File.Exists(rutaImagen))
+            File.Delete(rutaImagen);
+    }
+
+    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo,
+        string? nuevoNombreParaArchivo)
+    {
+        string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
+        string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
+        string nombreFinal = nuevoNombreParaArchivo is not null
+            ? nuevoNombreParaArchivo + "." + extensionArchivo
+            : nombreArchivo;
+
+        byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
+        long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
+
+        long desplazamiento = 0;
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long parteActual = 1;
+        try
+        {
+            using (FileStreamHelper fsh = new FileStreamHelper(nombreFinal, FileMode.Create, FileAccess.Write))
+            {
+                while (desplazamiento < largoArchivo)
+                {
+                    int largoParte = parteActual == numPartes
+                        ? (int)(largoArchivo - desplazamiento)
+                        : Protocolo.MaxLargoParteArchivo;
+
+                    Console.WriteLine(
+                        $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                    byte[] buffer = ndh.RecibirMensaje(largoParte);
+                    fsh.Escribir(buffer);
+
+                    desplazamiento += largoParte;
+                    parteActual++;
+                }
+            }
+
+            Console.WriteLine("Se recibió el archivo");
+            return nombreFinal;
+        }
+        catch (Exception)
+        {
+            Console.WriteLine("Algo salió mal en el proceso de descarga, eliminando archivo");
+            File.Delete(nombreFinal);
+            throw;
+        }
+    }
+
+    public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        try
+        {
+            Reserva reserva = logicaReserva.SolicitarReserva(usuario, nombreModelo);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (ModeloNoEncontradoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void CancelarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string idReservaString = Encoding.UTF8.GetString(datos).Trim();
+
+        if (!int.TryParse(idReservaString, out int idReserva))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        try
+        {
+            Reserva reserva = logicaReserva.CancelarReserva(usuario, idReserva);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void BuscarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        try
+        {
+            string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
+            string texto = campos[0].Trim();
+            decimal? precioMinimo =
+                decimal.TryParse(campos[1], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal minimo)
+                    ? minimo
+                    : null;
+            decimal? precioMaximo =
+                decimal.TryParse(campos[2], NumberStyles.Number, CultureInfo.InvariantCulture, out decimal maximo)
+                    ? maximo
+                    : null;
+            DateTime? fechaLimite =
+                DateTime.TryParse(campos[3], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fecha)
+                    ? fecha
+                    : null;
+
+            List<Modelo> modelos = logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
+
+            string modelosString = string.Join("\n ", modelos.Select(m =>
+                $"""
+                 {m.Nombre} 
+                 {m.Descripcion} 
+                 ${m.Precio} 
+                 Disponible el: {m.FechaDeEntregaPrometida}
+                 ---
+                 """
+            ));
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void VerReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
+    {
+        try
+        {
+            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+
+            string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
+    {
+        FileInfo info = new FileInfo(rutaArchivo);
+        string nombreArchivo = info.Name;
+
+        byte[] bufferMensaje = Encoding.UTF8.GetBytes(nombreArchivo);
+        int largoMensaje = bufferMensaje.Length;
+        byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
+
+        ndh.EnviarMensaje(bufferLargoMensaje);
+        ndh.EnviarMensaje(bufferMensaje);
+
+        long largoArchivo = info.Length;
+        byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
+        long numPartes = Protocolo.CalcularCantidadDePartes(largoArchivo);
+        long desplazamiento = 0;
+        long parteActual = 1;
+
+        ndh.EnviarMensaje(bufferLargoArchivo);
+
+        using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
+        {
+            while (desplazamiento < largoArchivo)
+            {
+                int largoParte = parteActual == numPartes
+                    ? (int)(largoArchivo - desplazamiento)
+                    : Protocolo.MaxLargoParteArchivo;
+
+                Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
+
+                byte[] buffer = fsh.Leer(largoParte);
+                ndh.EnviarMensaje(buffer);
+
+                desplazamiento += largoParte;
+                parteActual++;
+            }
+        }
+
+        Console.WriteLine("Se envió el archivo");
+    }
+
+    private static string DescribirReserva(Reserva reserva)
+    {
+        return $"""
+                Reserva #{reserva.Id}
+                Modelo: {reserva.ModeloReservado.Nombre}
+                Estado: {reserva.Estado}
+                Fecha de creación: {reserva.FechaCreacion}
+                Última actualización: {reserva.FechaUltimaActualizacion}
+                ---
+                """;
+    }
+
+    public static void RechazarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string idReservaString = Encoding.UTF8.GetString(datos).Trim();
+
+        if (!int.TryParse(idReservaString, out int idReserva))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        try
+        {
+            Reserva reserva = logicaReserva.RechazarReserva(usuario, idReserva);
+            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+        }
+        catch (NoAutorizadoException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+        }
+        catch (OperacionInvalidaException e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+
+    private const string CarpetaImagenesDePrueba = "Imagenes de prueba";
+    private static readonly object lockDatosDePrueba = new();
+    private static bool datosDePruebaCargados = false;
+
+    public static void CargarDatosDePrueba(NetworkDataHelper ndh)
+    {
+        lock (lockDatosDePrueba)
+        {
+            if (datosDePruebaCargados)
+            {
+                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+                return;
+            }
+
+            datosDePruebaCargados = true;
+        }
+
+        try
+        {
+            Console.WriteLine("Generando datos de prueba...");
+
+            Usuario usuario = new Usuario
+            {
+                Nombre = "AliceRabbit",
+                Contrasena = "3PowderedDelta"
+            };
+            Usuario usuario2 = new Usuario
+            {
+                Nombre = "Luca",
+                Contrasena = "GreatGonzales"
+            };
+            Usuario usuario3 = new Usuario
+            {
+                Nombre = "Maruzensky",
+                Contrasena = "supercar"
+            };
+            Usuario usuario4 = new Usuario
+            {
+                Nombre = "admin",
+                Contrasena = "admin"
+            };
+            administradorDeUsuarios.AgregarUsuario(usuario);
+            administradorDeUsuarios.AgregarUsuario(usuario2);
+            administradorDeUsuarios.AgregarUsuario(usuario3);
+            administradorDeUsuarios.AgregarUsuario(usuario4);
+
+            Modelo modelo1 = new Modelo
+            {
+                Nombre = "Toyota Corolla",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Toyota Corolla híbrido, modelo 2025, excelente rendimiento y bajo consumo.",
+                Precio = 28500m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 15),
+                StockInicial = 5,
+                Imagen = CopiarImagenDePrueba("Toyota Corolla.webp", "Toyota Corolla"),
+                disponible = true
+            };
+
+            Modelo modelo2 = new Modelo
+            {
+                Nombre = "Turbo Ship",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Hijo de Mama Mia y Mishipman con 13 corridas, 12 clásicos 5 ganadas y una en segundo.",
+                Precio = 3989406,
+                FechaDeEntregaPrometida = new DateTime(2026, 11, 1),
+                StockInicial = 3,
+                Imagen = CopiarImagenDePrueba("Turbo Ship.jpg", "Turbo Ship"),
+                disponible = true
+            };
+
+            Modelo modelo3 = new Modelo
+            {
+                Nombre = "Uno azul",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Vehículo azul con cuatro ruedas.",
+                Precio = 45000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 20),
+                StockInicial = 4,
+                Imagen = CopiarImagenDePrueba("Uno azul.png", "Uno azul"),
+                disponible = true
+            };
+
+            Modelo modelo4 = new Modelo
+            {
+                Nombre = "Volkswagen Golf",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Volkswagen Golf compacto, cómodo y práctico para uso urbano.",
+                Precio = 32000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 5),
+                StockInicial = 6,
+                disponible = true
+            };
+
+            Modelo modelo5 = new Modelo
+            {
+                Nombre = "Cangemovil",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Un vehículo en forma de Cangreburger que está construido con capas de ingredientes como una Cangreburger verdadera. Don Cangrejo lo usa para sus promociones.",
+                Precio = 58000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 12, 10),
+                StockInicial = 2,
+                Imagen = CopiarImagenDePrueba("Cangemovil.webp", "Cangemovil"),
+                disponible = true
+            };
+
+            Modelo modelo6 = new Modelo
+            {
+                Nombre = "Nissan Leaf",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Vehículo eléctrico compacto, ideal para ciudad y trayectos diarios.",
+                Precio = 30000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 10, 30),
+                StockInicial = 5,
+                Imagen = CopiarImagenDePrueba("Nissan Leaf.webp", "Nissan Leaf"),
+                disponible = true
+            };
+
+            Modelo modelo7 = new Modelo
+            {
+                Nombre = "BMW M3",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Sedán deportivo de alto rendimiento con equipamiento premium.",
+                Precio = 75000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 1, 15),
+                StockInicial = 2,
+                disponible = true
+            };
+
+            Modelo modelo8 = new Modelo
+            {
+                Nombre = "Fiat 500",
+                UsuarioQueLoCreo = usuario2,
+                Descripcion = "Vehículo compacto y económico, ideal para desplazamientos urbanos.",
+                Precio = 18000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 9, 30),
+                StockInicial = 8,
+                Imagen = CopiarImagenDePrueba("Fiat 500.jpg", "Fiat 500"),
+                disponible = true
+            };
+
+            Modelo modelo9 = new Modelo
+            {
+                Nombre = "Porsche 911",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion = "Deportivo de alta gama con excelentes prestaciones y diseño icónico.",
+                Precio = 120000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 2, 20),
+                StockInicial = 1,
+                disponible = true
+            };
+
+            Modelo modelo10 = new Modelo
+            {
+                Nombre = "Renault Zoe",
+                UsuarioQueLoCreo = usuario,
+                Descripcion = "Vehículo eléctrico compacto, eficiente y económico.",
+                Precio = 27000m,
+                FechaDeEntregaPrometida = new DateTime(2026, 11, 15),
+                StockInicial = 4,
+                Imagen = CopiarImagenDePrueba("Renault Zoe.jpg", "Renault Zoe"),
+                disponible = false
+            };
+            Modelo modelo11 = new Modelo
+            {
+                Nombre = "Lamborghini Countach LP5000 QV",
+                UsuarioQueLoCreo = usuario3,
+                Descripcion =
+                    "Lamborghini Countach LP5000 QV, superdeportivo italiano con motor V12 de 5.2 litros y cuatro válvulas por cilindro.",
+                Precio = 350000m,
+                FechaDeEntregaPrometida = new DateTime(2027, 3, 15),
+                StockInicial = 1,
+                Imagen = CopiarImagenDePrueba("Lamborghini Countach LP5000 QV.jpeg", "Lamborghini Countach LP5000 QV"),
+                disponible = true
+            };
+            administradorDeModelos.AgregarModelo(modelo1);
+            administradorDeModelos.AgregarModelo(modelo2);
+            administradorDeModelos.AgregarModelo(modelo3);
+            administradorDeModelos.AgregarModelo(modelo4);
+            administradorDeModelos.AgregarModelo(modelo5);
+            administradorDeModelos.AgregarModelo(modelo6);
+            administradorDeModelos.AgregarModelo(modelo7);
+            administradorDeModelos.AgregarModelo(modelo8);
+            administradorDeModelos.AgregarModelo(modelo9);
+            administradorDeModelos.AgregarModelo(modelo10);
+            administradorDeModelos.AgregarModelo(modelo11);
+
+            Reserva reserva1 = new Reserva
+            {
+                UsuarioQueReservo = usuario2, 
+                ModeloReservado = modelo1,  
+                FechaCreacion = new DateTime(2026, 9, 15, 10, 30, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 15, 10, 30, 0),
+                Estado = EstadoReserva.Pendiente
+            };
+
+            Reserva reserva2 = new Reserva
+            {
+                UsuarioQueReservo = usuario3,
+                ModeloReservado = modelo2,  
+                FechaCreacion = new DateTime(2026, 9, 14, 14, 15, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 16, 9, 20, 0),
+                Estado = EstadoReserva.Confirmada
+            };
+
+            Reserva reserva3 = new Reserva
+            {
+                UsuarioQueReservo = usuario, 
+                ModeloReservado = modelo5,   
+                FechaCreacion = new DateTime(2026, 9, 10, 16, 45, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 12, 11, 10, 0),
+                Estado = EstadoReserva.Rechazada
+            };
+
+            Reserva reserva4 = new Reserva
+            {
+                UsuarioQueReservo = usuario2,
+                ModeloReservado = modelo3,  
+                FechaCreacion = new DateTime(2026, 9, 8, 12, 0, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 9, 18, 30, 0),
+                Estado = EstadoReserva.Cancelada
+            };
+
+            Reserva reserva5 = new Reserva
+            {
+                UsuarioQueReservo = usuario3,
+                ModeloReservado = modelo11,
+                FechaCreacion = new DateTime(2026, 9, 17, 20, 15, 0),
+                FechaUltimaActualizacion = new DateTime(2026, 9, 17, 20, 15, 0),
+                Estado = EstadoReserva.Pendiente
+            };
+
+            administradorDeReservas.AgregarReserva(reserva1);
+            administradorDeReservas.AgregarReserva(reserva2);
+            administradorDeReservas.AgregarReserva(reserva3);
+            administradorDeReservas.AgregarReserva(reserva4);
+            administradorDeReservas.AgregarReserva(reserva5);
+
+            logicaReserva.ProcesarEnSegundoPlano(reserva1);
+            logicaReserva.ProcesarEnSegundoPlano(reserva5);
+
+            foreach (Modelo modelo in administradorDeModelos.ObtenerTodosLosModelos())
+                modelo.disponible = modelo.StockInicial >
+                                    administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre).Count;
+
+            ndh.EnviarRespuesta(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+        }
+    }
+}
