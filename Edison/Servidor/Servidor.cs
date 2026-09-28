@@ -236,6 +236,9 @@ class Servidor
             case Comando.ConsultarVehiculo:
                 AccionesMenu.ConsultarVehiculo(ndh, usuario, datosSinSesion);
                 break;
+            case Comando.DescargarImagen:
+                AccionesMenu.DescargarImagen(ndh, usuario, datosSinSesion);
+                break;
             case Comando.Historial:
                 AccionesMenu.Historial(ndh, usuario, datosSinSesion);
                 break;

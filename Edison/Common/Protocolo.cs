@@ -29,6 +29,7 @@ public enum Comando
     ConsultarVehiculo,
     RechazarReserva,
     CerrarSesion,
+    DescargarImagen,
     CargarDatosDePrueba = 99
 }
 
