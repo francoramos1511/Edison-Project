@@ -42,6 +42,7 @@ class Servidor
         socketServidor.Listen(6);
 
         Console.WriteLine("Esperando a que se conecten clientes...");
+        Console.WriteLine("Puede escribir \"salir\" en cualquier momento para cerrar el servidor de forma controlada (se desconectarán todos los clientes).");
 
         Thread hiloConsola = new Thread(() => EscucharComandosConsola(socketServidor));
         hiloConsola.IsBackground = true;
