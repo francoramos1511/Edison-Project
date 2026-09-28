@@ -875,6 +875,9 @@ class AccionesMenu
             administradorDeReservas.AgregarReserva(reserva4);
             administradorDeReservas.AgregarReserva(reserva5);
 
+            logicaReserva.ProcesarEnSegundoPlano(reserva1);
+            logicaReserva.ProcesarEnSegundoPlano(reserva5);
+
             foreach (Modelo modelo in administradorDeModelos.ObtenerTodosLosModelos())
                 modelo.disponible = modelo.StockInicial >
                                     administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre).Count;

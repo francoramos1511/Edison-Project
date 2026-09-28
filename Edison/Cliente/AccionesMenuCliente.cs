@@ -435,13 +435,12 @@ class AccionesMenuCliente
         {
             ndh.EnviarComando(Comando.GenerarReserva, datosComando);
 
-            Console.WriteLine("Solicitud enviada, la reserva queda pendiente. Esperando la respuesta del servidor...");
-
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
                     Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+                    Console.WriteLine("La reserva se confirmará o rechazará en unos segundos. Consultá su estado con la opción 8.");
                     break;
                 case CodigoResultado.ModeloNoEncontrado:
                     Console.WriteLine("No existe un modelo con ese nombre.");
