@@ -31,30 +31,42 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         }
         logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
 
+        ProcesarEnSegundoPlano(reserva);
+        return reserva;
+    }
+
+    public void ProcesarEnSegundoPlano(Reserva reserva)
+    {
+        Thread hiloDecision = new Thread(() => DecidirReserva(reserva));
+        hiloDecision.IsBackground = true;
+        hiloDecision.Start();
+    }
+
+    private void DecidirReserva(Reserva reserva)
+    {
         Thread.Sleep(tiempoDeEspera * 1000);
 
+        Modelo modelo = reserva.ModeloReservado;
         lock (_lockDecision)
         {
-            if (reserva.Estado == EstadoReserva.Pendiente)
-            {
-                List<Reserva> reservasConfirmadas = administradorDeReservas
-                    .ObtenerReservasDeModelo(modeloAReservar.Nombre)
-                    .FindAll(r => r.Estado == EstadoReserva.Confirmada);
-                reserva.Estado = modeloAReservar.StockInicial <= reservasConfirmadas.Count
-                    ? EstadoReserva.Rechazada
-                    : EstadoReserva.Confirmada;
-                reserva.FechaUltimaActualizacion = DateTime.Now;
-                reserva = administradorDeReservas.ModificarReserva(reserva);
+            if (reserva.Estado != EstadoReserva.Pendiente)
+                return;
 
-                List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloAReservar.Nombre);
-                modeloAReservar.disponible = modeloAReservar.StockInicial > reservasActivas.Count;
-            }
+            List<Reserva> reservasConfirmadas = administradorDeReservas
+                .ObtenerReservasDeModelo(modelo.Nombre)
+                .FindAll(r => r.Estado == EstadoReserva.Confirmada);
+            reserva.Estado = modelo.StockInicial <= reservasConfirmadas.Count
+                ? EstadoReserva.Rechazada
+                : EstadoReserva.Confirmada;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            administradorDeReservas.ModificarReserva(reserva);
+
+            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre);
+            modelo.disponible = modelo.StockInicial > reservasActivas.Count;
         }
 
         if (reserva.Estado == EstadoReserva.Confirmada)
-            logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.CompraRealizada, modeloAReservar.Nombre);
-
-        return reserva;
+            logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
     }
 
     public List<Reserva> ConsultarReservasDeUsuario(Usuario usuario)

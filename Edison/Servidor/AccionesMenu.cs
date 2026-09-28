@@ -314,9 +314,32 @@ class AccionesMenu
         });
 
         ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+    }
 
-        if (tieneImagen)
-            EnviarArchivo(ndh, modelo.Imagen!);
+    public static void DescargarImagen(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    {
+        string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
+
+        string? rutaImagen;
+        try
+        {
+            rutaImagen = logicaModelo.ConsultarModelo(nombreModelo).Modelo.Imagen;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            return;
+        }
+
+        if (rutaImagen == null || !File.Exists(rutaImagen))
+        {
+            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            return;
+        }
+
+        ndh.EnviarRespuesta(CodigoResultado.Ok);
+        EnviarArchivo(ndh, rutaImagen);
     }
 
     public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
@@ -851,6 +874,9 @@ class AccionesMenu
             administradorDeReservas.AgregarReserva(reserva3);
             administradorDeReservas.AgregarReserva(reserva4);
             administradorDeReservas.AgregarReserva(reserva5);
+
+            logicaReserva.ProcesarEnSegundoPlano(reserva1);
+            logicaReserva.ProcesarEnSegundoPlano(reserva5);
 
             foreach (Modelo modelo in administradorDeModelos.ObtenerTodosLosModelos())
                 modelo.disponible = modelo.StockInicial >
