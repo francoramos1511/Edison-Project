@@ -435,13 +435,12 @@ class AccionesMenuCliente
         {
             ndh.EnviarComando(Comando.GenerarReserva, datosComando);
 
-            Console.WriteLine("Solicitud enviada, la reserva queda pendiente. Esperando la respuesta del servidor...");
-
             (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
                     Console.WriteLine(Encoding.UTF8.GetString(datosRespuesta));
+                    Console.WriteLine("La reserva se confirmará o rechazará en unos segundos. Consultá su estado con la opción 8.");
                     break;
                 case CodigoResultado.ModeloNoEncontrado:
                     Console.WriteLine("No existe un modelo con ese nombre.");
@@ -668,13 +667,14 @@ class AccionesMenuCliente
                     Console.WriteLine($"Unidades reservadas: {unidadesReservadas}");
                     Console.WriteLine($"Unidades disponibles: {unidadesDisponibles}");
                     Console.WriteLine($"Disponible: {(disponible ? "Sí" : "No")}");
+                    Console.WriteLine($"Tiene imagen: {(tieneImagen ? "Sí" : "No")}");
 
                     if (tieneImagen)
                     {
-                        Directory.CreateDirectory(Cliente.CarpetaImagenesDescargadas);
-                        string rutaImagen = RecibirArchivo(ndh,
-                            Path.Combine(Cliente.CarpetaImagenesDescargadas, nombreModelo));
-                        Console.WriteLine($"Imagen descargada en: {rutaImagen}");
+                        Console.Write("¿Desea descargar la imagen? (s/n): ");
+                        string respuesta = (Console.ReadLine() ?? "").Trim();
+                        if (respuesta.Equals("s", StringComparison.OrdinalIgnoreCase))
+                            DescargarImagen(ndh, nombreModelo);
                     }
 
                     break;
@@ -697,6 +697,38 @@ class AccionesMenuCliente
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
+        }
+    }
+
+    private static void DescargarImagen(NetworkDataHelper ndh, string nombreModelo)
+    {
+        byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombreModelo));
+        ndh.EnviarComando(Comando.DescargarImagen, datosComando);
+
+        (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+        switch (codigo)
+        {
+            case CodigoResultado.Ok:
+                Directory.CreateDirectory(Cliente.CarpetaImagenesDescargadas);
+                string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
+                string rutaImagen = RecibirArchivo(ndh,
+                    Path.Combine(Cliente.CarpetaImagenesDescargadas, nombreSeguro));
+                Console.WriteLine($"Imagen descargada en: {Path.GetFullPath(rutaImagen)}");
+                break;
+            case CodigoResultado.ModeloNoEncontrado:
+                Console.WriteLine("El modelo ya no existe.");
+                break;
+            case CodigoResultado.OperacionInvalida:
+                Console.WriteLine("El modelo ya no tiene imagen.");
+                break;
+            case CodigoResultado.SesionInvalida:
+                Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
+                Cliente.sesionIniciada = false;
+                Cliente.sessionId = null;
+                break;
+            default:
+                Console.WriteLine("No se pudo descargar la imagen.");
+                break;
         }
     }
 
