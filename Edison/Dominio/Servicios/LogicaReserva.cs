@@ -9,6 +9,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
     private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
 
+    public event Action<Reserva, EstadoReserva>? EstadoReservaCambiado;
+
     public Reserva SolicitarReserva(Usuario usuarioQueReservo, string nombreModelo)
     {
         Reserva reserva;
@@ -30,6 +32,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva = administradorDeReservas.AgregarReserva(reserva);
         }
         logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Pendiente);
 
         ProcesarEnSegundoPlano(reserva);
         return reserva;
@@ -47,6 +50,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         Thread.Sleep(tiempoDeEspera * 1000);
 
         Modelo modelo = reserva.ModeloReservado;
+        EstadoReserva estadoFinal;
         lock (_lockDecision)
         {
             if (reserva.Estado != EstadoReserva.Pendiente)
@@ -60,13 +64,15 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 : EstadoReserva.Confirmada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
             administradorDeReservas.ModificarReserva(reserva);
+            estadoFinal = reserva.Estado;
 
             List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre);
             modelo.disponible = modelo.StockInicial > reservasActivas.Count;
         }
 
-        if (reserva.Estado == EstadoReserva.Confirmada)
+        if (estadoFinal == EstadoReserva.Confirmada)
             logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, estadoFinal);
     }
 
     public List<Reserva> ConsultarReservasDeUsuario(Usuario usuario)
@@ -103,6 +109,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         }
 
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Cancelada);
 
         return reserva;
     }
@@ -131,6 +138,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         }
 
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
 
         return reserva;
     }

@@ -30,6 +30,52 @@ class AccionesMenu
 
     internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
 
+    private static readonly object lockConsolaReservas = new();
+    private static readonly HashSet<int> reservasEnEspera = new();
+
+    static AccionesMenu()
+    {
+        logicaReserva.EstadoReservaCambiado += MostrarCambioDeReserva;
+    }
+
+    private static void MostrarCambioDeReserva(Reserva reserva, EstadoReserva estado)
+    {
+        lock (lockConsolaReservas)
+        {
+            if (estado == EstadoReserva.Pendiente)
+            {
+                Console.Write(
+                    $"Reserva #{reserva.Id} de {reserva.UsuarioQueReservo.Nombre} para el modelo {reserva.ModeloReservado.Nombre}: Pendiente");
+                reservasEnEspera.Add(reserva.Id);
+                Thread hiloPuntos = new Thread(() => MostrarEsperaDeReserva(reserva));
+                hiloPuntos.IsBackground = true;
+                hiloPuntos.Start();
+            }
+            else if (reservasEnEspera.Remove(reserva.Id))
+            {
+                Console.WriteLine($" {estado}");
+            }
+            else
+            {
+                Console.WriteLine(
+                    $"Reserva #{reserva.Id} de {reserva.UsuarioQueReservo.Nombre} para el modelo {reserva.ModeloReservado.Nombre}: {estado}");
+            }
+        }
+    }
+
+    private static void MostrarEsperaDeReserva(Reserva reserva)
+    {
+        while (true)
+        {
+            Thread.Sleep(1000);
+            lock (lockConsolaReservas)
+            {
+                if (!reservasEnEspera.Contains(reserva.Id))
+                    return;
+                Console.Write(".");
+            }
+        }
+    }
 
     public static void Registrar(NetworkDataHelper ndh, byte[] datos)
     {
