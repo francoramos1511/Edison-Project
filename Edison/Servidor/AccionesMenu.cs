@@ -571,6 +571,7 @@ class AccionesMenu
                  {m.Descripcion} 
                  ${m.Precio} 
                  Disponible el: {m.FechaDeEntregaPrometida}
+                 Stock: {m.StockInicial - administradorDeReservas.ObtenerReservasActivasDeModelo(m.Nombre).Count}
                  ---
                  """
             ));
