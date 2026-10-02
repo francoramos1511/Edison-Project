@@ -221,7 +221,7 @@ class AccionesMenuCliente
                     Console.WriteLine("Solo el usuario que creó el modelo puede modificarlo.");
                     break;
                 case CodigoResultado.OperacionInvalida:
-                    Console.WriteLine("No se pudo modificar el modelo (stock o disponibilidad inválidos).");
+                    Console.WriteLine("No se pudo modificar el modelo: el stock no puede ser menor a la cantidad de reservas activas.");
                     break;
                 case CodigoResultado.SesionInvalida:
                     Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");

@@ -41,15 +41,12 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             if (modeloActual.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
                 throw new NoAutorizadoException("Solo el usuario que creó el modelo puede modificarlo.");
 
-            if (!modeloActual.disponible)
-                throw new OperacionInvalidaException("No se puede modificar un modelo sin unidades disponibles.");
-
             if (modeloModificado.Precio < 0)
                 throw new OperacionInvalidaException("El precio no puede ser negativo.");
 
             var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
-            if (modeloModificado.StockInicial != modeloActual.StockInicial && modeloModificado.StockInicial <= reservasActivas.Count)
-                throw new OperacionInvalidaException("El stock debe ser mayor a la cantidad de reservas existentes.");
+            if (modeloModificado.StockInicial < reservasActivas.Count)
+                throw new OperacionInvalidaException("El stock no puede ser menor a la cantidad de reservas activas.");
 
             modeloModificado.UsuarioQueLoCreo = modeloActual.UsuarioQueLoCreo;
             modeloModificado.Imagen = modeloModificado.Imagen ?? modeloActual.Imagen;
