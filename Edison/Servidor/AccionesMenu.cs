@@ -47,9 +47,7 @@ class AccionesMenu
                 Console.Write(
                     $"Reserva #{reserva.Id} de {reserva.UsuarioQueReservo.Nombre} para el modelo {reserva.ModeloReservado.Nombre}: Pendiente");
                 reservasEnEspera.Add(reserva.Id);
-                Thread hiloPuntos = new Thread(() => MostrarEsperaDeReserva(reserva));
-                hiloPuntos.IsBackground = true;
-                hiloPuntos.Start();
+                _ = MostrarEsperaDeReservaAsync(reserva);
             }
             else if (reservasEnEspera.Remove(reserva.Id))
             {
@@ -63,11 +61,11 @@ class AccionesMenu
         }
     }
 
-    private static void MostrarEsperaDeReserva(Reserva reserva)
+    private static async Task MostrarEsperaDeReservaAsync(Reserva reserva)
     {
         while (true)
         {
-            Thread.Sleep(1000);
+            await Task.Delay(1000);
             lock (lockConsolaReservas)
             {
                 if (!reservasEnEspera.Contains(reserva.Id))
@@ -77,7 +75,7 @@ class AccionesMenu
         }
     }
 
-    public static void Registrar(NetworkDataHelper ndh, byte[] datos)
+    public static async Task RegistrarAsync(NetworkDataHelper ndh, byte[] datos)
     {
         string datosString = Encoding.UTF8.GetString(datos);
         string[] usuarioYContrasena = datosString.Split('偵');
@@ -94,21 +92,21 @@ class AccionesMenu
         {
             usuario = logicaUsuario.CrearCuenta(usuario);
             Sesion sesion = logicaSesion.IniciarSesion(usuario);
-            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
         }
         catch (UsuarioExistenteException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.UsuarioExistente);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.UsuarioExistente);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void IniciarSesion(NetworkDataHelper ndh, byte[] datos)
+    public static async Task IniciarSesionAsync(NetworkDataHelper ndh, byte[] datos)
     {
         string datosString = Encoding.UTF8.GetString(datos);
         string[] usuarioYContrasena = datosString.Split('偵');
@@ -123,40 +121,40 @@ class AccionesMenu
                 Contrasena = contrasena
             };
             Sesion sesion = logicaSesion.IniciarSesion(usuario);
-            ndh.EnviarRespuesta(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
         }
         catch (CredencialesInvalidasException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.CredencialesInvalidas);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.CredencialesInvalidas);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void CerrarSesion(NetworkDataHelper ndh, int idSesion)
+    public static async Task CerrarSesionAsync(NetworkDataHelper ndh, int idSesion)
     {
         try
         {
             logicaSesion.CerrarSesion(idSesion);
-            ndh.EnviarRespuesta(CodigoResultado.Ok);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (SesionInvalidaException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.SesionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.SesionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void AltaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task AltaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
         string nombre = campos[0].Trim();
@@ -171,12 +169,12 @@ class AccionesMenu
         {
             try
             {
-                imagenGuardada = RecibirImagenDeModelo(ndh, nombre);
+                imagenGuardada = await RecibirImagenDeModeloAsync(ndh, nombre);
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
                 return;
             }
         }
@@ -194,29 +192,29 @@ class AccionesMenu
             };
 
             logicaModelo.AgregarModelo(usuario, modelo);
-            ndh.EnviarRespuesta(CodigoResultado.Ok);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (ModeloExistenteException e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenGuardada);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloExistente);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloExistente);
         }
         catch (OperacionInvalidaException e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenGuardada);
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenGuardada);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void ModificarModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task ModificarModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
         string nombre = campos[0].Trim();
@@ -240,12 +238,12 @@ class AccionesMenu
         {
             try
             {
-                imagenNueva = RecibirImagenDeModelo(ndh, nombre);
+                imagenNueva = await RecibirImagenDeModeloAsync(ndh, nombre);
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+                await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
                 return;
             }
         }
@@ -267,35 +265,35 @@ class AccionesMenu
             if (reemplazaImagen && imagenAnterior != null && imagenAnterior != imagenNueva)
                 BorrarImagenSiExiste(imagenAnterior);
 
-            ndh.EnviarRespuesta(CodigoResultado.Ok);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (ModeloNoEncontradoException e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenNueva);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloNoEncontrado);
         }
         catch (NoAutorizadoException e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenNueva);
-            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.NoAutorizado);
         }
         catch (OperacionInvalidaException e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenNueva);
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
             BorrarImagenSiExiste(imagenNueva);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void BajaDeModelo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task BajaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -303,31 +301,31 @@ class AccionesMenu
         {
             Modelo modeloEliminado = logicaModelo.EliminarModelo(usuario, nombreModelo);
             BorrarImagenSiExiste(modeloEliminado.Imagen);
-            ndh.EnviarRespuesta(CodigoResultado.Ok);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (ModeloNoEncontradoException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloNoEncontrado);
         }
         catch (NoAutorizadoException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.NoAutorizado);
         }
         catch (OperacionInvalidaException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void ConsultarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task ConsultarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -339,7 +337,7 @@ class AccionesMenu
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloNoEncontrado);
             return;
         }
 
@@ -359,10 +357,10 @@ class AccionesMenu
             tieneImagen ? "1" : "0"
         });
 
-        ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+        await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
     }
 
-    public static void DescargarImagen(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task DescargarImagenAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -374,21 +372,21 @@ class AccionesMenu
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloNoEncontrado);
             return;
         }
 
         if (rutaImagen == null || !File.Exists(rutaImagen))
         {
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
             return;
         }
 
-        ndh.EnviarRespuesta(CodigoResultado.Ok);
-        EnviarArchivo(ndh, rutaImagen);
+        await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
+        await EnviarArchivoAsync(ndh, rutaImagen);
     }
 
-    public static void Historial(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task HistorialAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         try
         {
@@ -401,25 +399,25 @@ class AccionesMenu
                 accion.Fecha.ToString("o", CultureInfo.InvariantCulture)
             })));
 
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    private static string RecibirImagenDeModelo(NetworkDataHelper ndh, string nombreModelo)
+    private static async Task<string> RecibirImagenDeModeloAsync(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);
 
-        byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(sizeof(int));
+        byte[] bufferLargoNombreArchivo = await ndh.RecibirMensajeAsync(sizeof(int));
         int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
-        byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
+        byte[] datosNombreArchivo = await ndh.RecibirMensajeAsync(largoNombreArchivo);
 
         string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
-        return RecibirArchivo(ndh, datosNombreArchivo,
+        return await RecibirArchivoAsync(ndh, datosNombreArchivo,
             Path.Combine(CarpetaImagenes, $"{nombreSeguro}_{Guid.NewGuid():N}"));
     }
 
@@ -444,7 +442,7 @@ class AccionesMenu
             File.Delete(rutaImagen);
     }
 
-    public static string RecibirArchivo(NetworkDataHelper ndh, byte[] datosNombreArchivo,
+    public static async Task<string> RecibirArchivoAsync(NetworkDataHelper ndh, byte[] datosNombreArchivo,
         string? nuevoNombreParaArchivo)
     {
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
@@ -453,7 +451,7 @@ class AccionesMenu
             ? nuevoNombreParaArchivo + "." + extensionArchivo
             : nombreArchivo;
 
-        byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
+        byte[] bufferLargoArchivo = await ndh.RecibirMensajeAsync(Protocolo.LargoDeLargoArchivo);
         long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
 
         long desplazamiento = 0;
@@ -472,8 +470,8 @@ class AccionesMenu
                     Console.WriteLine(
                         $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
 
-                    byte[] buffer = ndh.RecibirMensaje(largoParte);
-                    fsh.Escribir(buffer);
+                    byte[] buffer = await ndh.RecibirMensajeAsync(largoParte);
+                    await fsh.EscribirAsync(buffer);
 
                     desplazamiento += largoParte;
                     parteActual++;
@@ -491,60 +489,60 @@ class AccionesMenu
         }
     }
 
-    public static void GenerarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task GenerarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
         try
         {
             Reserva reserva = logicaReserva.SolicitarReserva(usuario, nombreModelo);
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (ModeloNoEncontradoException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ModeloNoEncontrado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ModeloNoEncontrado);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void CancelarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task CancelarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string idReservaString = Encoding.UTF8.GetString(datos).Trim();
 
         if (!int.TryParse(idReservaString, out int idReserva))
         {
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
             return;
         }
 
         try
         {
             Reserva reserva = logicaReserva.CancelarReserva(usuario, idReserva);
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (NoAutorizadoException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.NoAutorizado);
         }
         catch (OperacionInvalidaException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void BuscarVehiculo(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task BuscarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         try
         {
@@ -575,32 +573,32 @@ class AccionesMenu
                  ---
                  """
             ));
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void VerReservas(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
+    public static async Task VerReservasAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
     {
         try
         {
             List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
 
             string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
-    public static void EnviarArchivo(NetworkDataHelper ndh, string rutaArchivo)
+    public static async Task EnviarArchivoAsync(NetworkDataHelper ndh, string rutaArchivo)
     {
         FileInfo info = new FileInfo(rutaArchivo);
         string nombreArchivo = info.Name;
@@ -609,8 +607,8 @@ class AccionesMenu
         int largoMensaje = bufferMensaje.Length;
         byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
 
-        ndh.EnviarMensaje(bufferLargoMensaje);
-        ndh.EnviarMensaje(bufferMensaje);
+        await ndh.EnviarMensajeAsync(bufferLargoMensaje);
+        await ndh.EnviarMensajeAsync(bufferMensaje);
 
         long largoArchivo = info.Length;
         byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
@@ -618,7 +616,7 @@ class AccionesMenu
         long desplazamiento = 0;
         long parteActual = 1;
 
-        ndh.EnviarMensaje(bufferLargoArchivo);
+        await ndh.EnviarMensajeAsync(bufferLargoArchivo);
 
         using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
         {
@@ -630,8 +628,8 @@ class AccionesMenu
 
                 Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
 
-                byte[] buffer = fsh.Leer(largoParte);
-                ndh.EnviarMensaje(buffer);
+                byte[] buffer = await fsh.LeerAsync(largoParte);
+                await ndh.EnviarMensajeAsync(buffer);
 
                 desplazamiento += largoParte;
                 parteActual++;
@@ -653,35 +651,35 @@ class AccionesMenu
                 """;
     }
 
-    public static void RechazarReserva(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public static async Task RechazarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string idReservaString = Encoding.UTF8.GetString(datos).Trim();
 
         if (!int.TryParse(idReservaString, out int idReserva))
         {
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
             return;
         }
 
         try
         {
             Reserva reserva = logicaReserva.RechazarReserva(usuario, idReserva);
-            ndh.EnviarRespuesta(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (NoAutorizadoException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.NoAutorizado);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.NoAutorizado);
         }
         catch (OperacionInvalidaException e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 
@@ -689,17 +687,19 @@ class AccionesMenu
     private static readonly object lockDatosDePrueba = new();
     private static bool datosDePruebaCargados = false;
 
-    public static void CargarDatosDePrueba(NetworkDataHelper ndh)
+    public static async Task CargarDatosDePruebaAsync(NetworkDataHelper ndh)
     {
+        bool yaEstabanCargados;
         lock (lockDatosDePrueba)
         {
-            if (datosDePruebaCargados)
-            {
-                ndh.EnviarRespuesta(CodigoResultado.OperacionInvalida);
-                return;
-            }
-
+            yaEstabanCargados = datosDePruebaCargados;
             datosDePruebaCargados = true;
+        }
+
+        if (yaEstabanCargados)
+        {
+            await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
+            return;
         }
 
         try
@@ -929,12 +929,12 @@ class AccionesMenu
                 modelo.disponible = modelo.StockInicial >
                                     administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre).Count;
 
-            ndh.EnviarRespuesta(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
+            await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            ndh.EnviarRespuesta(CodigoResultado.ErrorInterno);
+            await ndh.EnviarRespuestaAsync(CodigoResultado.ErrorInterno);
         }
     }
 }
