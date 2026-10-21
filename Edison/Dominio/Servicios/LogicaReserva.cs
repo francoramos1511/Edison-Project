@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dominio.Administradores;
 using Dominio.Excepciones;
 using Dominio.Modelos;
@@ -8,6 +9,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 {
     private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
+    private readonly ConcurrentDictionary<int, CancellationTokenSource> cancelacionesDeReservasPendientes = new();
 
     public event Action<Reserva, EstadoReserva>? EstadoReservaCambiado;
 
@@ -40,6 +42,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
     public void ProcesarEnSegundoPlano(Reserva reserva)
     {
+        cancelacionesDeReservasPendientes.TryAdd(reserva.Id, new CancellationTokenSource());
         _ = DecidirReservaAsync(reserva);
     }
 
@@ -77,6 +80,11 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         catch (Exception e)
         {
             Console.WriteLine($"No se pudo resolver la reserva #{reserva.Id}: {e.Message}");
+        }
+        finally
+        {
+            if (cancelacionesDeReservasPendientes.TryRemove(reserva.Id, out CancellationTokenSource? cancelacion))
+                cancelacion.Dispose();
         }
     }
 
