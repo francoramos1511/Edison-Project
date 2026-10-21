@@ -30,6 +30,10 @@ class Servidor
 
         AccionesMenu.logicaReserva.ConfigurarTiempoDeEspera(tiempoDeEsperaDeReserva);
 
+        string carpetaComprobantes = settingsManager.LeerConfig(ServidorConfig.ClaveCarpetaComprobantes);
+        if (!string.IsNullOrWhiteSpace(carpetaComprobantes))
+            AccionesMenu.logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
+
         TcpListener listener = new TcpListener(ipServidor, puertoServidor);
         listener.Start(6);
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dominio.Administradores;
 using Dominio.Excepciones;
 using Dominio.Modelos;
@@ -8,6 +9,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 {
     private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
+    private string carpetaComprobantes = "Comprobantes";
+    private readonly ConcurrentDictionary<int, CancellationTokenSource> cancelacionesDeReservasPendientes = new();
 
     public event Action<Reserva, EstadoReserva>? EstadoReservaCambiado;
 
@@ -40,14 +43,16 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
     public void ProcesarEnSegundoPlano(Reserva reserva)
     {
-        _ = DecidirReservaAsync(reserva);
+        CancellationTokenSource cancelacion = new CancellationTokenSource();
+        cancelacionesDeReservasPendientes.TryAdd(reserva.Id, cancelacion);
+        _ = DecidirReservaAsync(reserva, cancelacion.Token);
     }
 
-    private async Task DecidirReservaAsync(Reserva reserva)
+    private async Task DecidirReservaAsync(Reserva reserva, CancellationToken token)
     {
         try
         {
-            await Task.Delay(tiempoDeEspera * 1000);
+            await Task.Delay(tiempoDeEspera * 1000, token);
 
             Modelo modelo = reserva.ModeloReservado;
             EstadoReserva estadoFinal;
@@ -73,10 +78,21 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             if (estadoFinal == EstadoReserva.Confirmada)
                 logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
             EstadoReservaCambiado?.Invoke(reserva, estadoFinal);
+
+            if (estadoFinal == EstadoReserva.Confirmada)
+                await GenerarComprobanteAsync(reserva);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception e)
         {
             Console.WriteLine($"No se pudo resolver la reserva #{reserva.Id}: {e.Message}");
+        }
+        finally
+        {
+            if (cancelacionesDeReservasPendientes.TryRemove(reserva.Id, out CancellationTokenSource? cancelacion))
+                cancelacion.Dispose();
         }
     }
 
@@ -88,6 +104,35 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
     public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
     {
         tiempoDeEspera = nuevoTiempoDeEspera;
+    }
+
+    public void ConfigurarCarpetaComprobantes(string nuevaCarpeta)
+    {
+        carpetaComprobantes = nuevaCarpeta;
+    }
+
+    private async Task GenerarComprobanteAsync(Reserva reserva)
+    {
+        try
+        {
+            Directory.CreateDirectory(carpetaComprobantes);
+            string ruta = Path.Combine(carpetaComprobantes, $"Comprobante_Reserva_{reserva.Id}.txt");
+            string contenido = $"""
+                                COMPROBANTE DE RESERVA
+                                Reserva #{reserva.Id}
+                                Usuario: {reserva.UsuarioQueReservo.Nombre}
+                                Modelo: {reserva.ModeloReservado.Nombre}
+                                Precio: {reserva.ModeloReservado.Precio}
+                                Fecha de entrega prometida: {reserva.ModeloReservado.FechaDeEntregaPrometida:yyyy-MM-dd}
+                                Fecha de solicitud: {reserva.FechaCreacion:yyyy-MM-dd HH:mm:ss}
+                                Fecha de confirmación: {reserva.FechaUltimaActualizacion:yyyy-MM-dd HH:mm:ss}
+                                """;
+            await File.WriteAllTextAsync(ruta, contenido);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"No se pudo generar el comprobante de la reserva #{reserva.Id}: {e.Message}");
+        }
     }
 
     public Reserva CancelarReserva(Usuario solicitante, int idReserva)
@@ -113,6 +158,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
+        CancelarEsperaDeReserva(reserva.Id);
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Cancelada);
 
@@ -142,9 +188,19 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
+        CancelarEsperaDeReserva(reserva.Id);
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
 
         return reserva;
+    }
+
+    private void CancelarEsperaDeReserva(int idReserva)
+    {
+        if (cancelacionesDeReservasPendientes.TryRemove(idReserva, out CancellationTokenSource? cancelacion))
+        {
+            cancelacion.Cancel();
+            cancelacion.Dispose();
+        }
     }
 }
