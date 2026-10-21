@@ -5,82 +5,74 @@ namespace Common;
 
 public class NetworkDataHelper
 {
-    private readonly Socket _socket;
-    
-    public NetworkDataHelper(Socket socket)
+    private readonly TcpClient _cliente;
+    private readonly NetworkStream _stream;
+
+    public NetworkDataHelper(TcpClient cliente)
     {
-        _socket = socket;
+        _cliente = cliente;
+        _stream = cliente.GetStream();
     }
 
-    public byte[] RecibirMensaje(int largo)
+    public async Task<byte[]> RecibirMensajeAsync(int largo)
     {
         byte[] buffer = new byte[largo];
         int desplazamiento = 0;
 
         while (desplazamiento < largo)
         {
-            int recibidos = _socket.Receive(buffer, desplazamiento, largo - desplazamiento, SocketFlags.None);
+            int recibidos = await _stream.ReadAsync(buffer, desplazamiento, largo - desplazamiento);
             if (recibidos == 0)
                 throw new SocketException();
-            
+
             desplazamiento += recibidos;
         }
-        
+
         return buffer;
     }
-    
-    public void EnviarMensaje(byte[] buffer)
-    {
-        int largo = buffer.Length;
-        int desplazamiento = 0;
 
-        while (desplazamiento < largo)
-        {
-            int recibidos = _socket.Send(buffer, desplazamiento, largo - desplazamiento, SocketFlags.None);
-            if (recibidos == 0)
-                throw new SocketException();
-            
-            desplazamiento += recibidos;
-        }
+    public async Task EnviarMensajeAsync(byte[] buffer)
+    {
+        await _stream.WriteAsync(buffer, 0, buffer.Length);
     }
 
     public void Desconectar()
     {
-        _socket.Shutdown(SocketShutdown.Both);
-        _socket.Close();
+        _stream.Close();
+        _cliente.Close();
     }
 
-    public void EnviarComando(Comando comando, byte[] datos)
+    public async Task EnviarComandoAsync(Comando comando, byte[] datos)
     {
         byte[] bufferComando = Encoding.UTF8.GetBytes(((int)comando).ToString("D2"));
         byte[] bufferLargoDatos = BitConverter.GetBytes(datos.Length);
 
-        EnviarMensaje(bufferComando);
-        EnviarMensaje(bufferLargoDatos);
+        await EnviarMensajeAsync(bufferComando);
+        await EnviarMensajeAsync(bufferLargoDatos);
         if (datos.Length > 0)
-            EnviarMensaje(datos);
+            await EnviarMensajeAsync(datos);
     }
 
-    public void EnviarRespuesta(CodigoResultado codigo, byte[]? datos = null)
+    public async Task EnviarRespuestaAsync(CodigoResultado codigo, byte[]? datos = null)
     {
         datos ??= Array.Empty<byte>();
         byte[] bufferCodigo = BitConverter.GetBytes((int)codigo);
         byte[] bufferLargoDatos = BitConverter.GetBytes(datos.Length);
 
-        EnviarMensaje(bufferCodigo);
-        EnviarMensaje(bufferLargoDatos);
+        await EnviarMensajeAsync(bufferCodigo);
+        await EnviarMensajeAsync(bufferLargoDatos);
         if (datos.Length > 0)
-            EnviarMensaje(datos);
+            await EnviarMensajeAsync(datos);
     }
 
-    public (CodigoResultado codigo, byte[] datos) RecibirRespuesta()
+    public async Task<(CodigoResultado codigo, byte[] datos)> RecibirRespuestaAsync()
     {
-        byte[] bufferCodigo = RecibirMensaje(sizeof(int));
+        byte[] bufferCodigo = await RecibirMensajeAsync(sizeof(int));
         CodigoResultado codigo = (CodigoResultado)BitConverter.ToInt32(bufferCodigo);
 
-        byte[] bufferLargoDatos = RecibirMensaje(sizeof(int));
+        byte[] bufferLargoDatos = await RecibirMensajeAsync(sizeof(int));
         int largoDatos = BitConverter.ToInt32(bufferLargoDatos);
-        byte[] datos = largoDatos > 0 ? RecibirMensaje(largoDatos) : Array.Empty<byte>();
+        byte[] datos = largoDatos > 0 ? await RecibirMensajeAsync(largoDatos) : Array.Empty<byte>();
 
         return (codigo, datos);
     }
