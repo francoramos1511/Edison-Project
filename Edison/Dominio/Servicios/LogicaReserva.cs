@@ -9,6 +9,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 {
     private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
+    private string carpetaComprobantes = "Comprobantes";
     private readonly ConcurrentDictionary<int, CancellationTokenSource> cancelacionesDeReservasPendientes = new();
 
     public event Action<Reserva, EstadoReserva>? EstadoReservaCambiado;
@@ -77,6 +78,9 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             if (estadoFinal == EstadoReserva.Confirmada)
                 logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
             EstadoReservaCambiado?.Invoke(reserva, estadoFinal);
+
+            if (estadoFinal == EstadoReserva.Confirmada)
+                await GenerarComprobanteAsync(reserva);
         }
         catch (OperationCanceledException)
         {
@@ -100,6 +104,35 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
     public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
     {
         tiempoDeEspera = nuevoTiempoDeEspera;
+    }
+
+    public void ConfigurarCarpetaComprobantes(string nuevaCarpeta)
+    {
+        carpetaComprobantes = nuevaCarpeta;
+    }
+
+    private async Task GenerarComprobanteAsync(Reserva reserva)
+    {
+        try
+        {
+            Directory.CreateDirectory(carpetaComprobantes);
+            string ruta = Path.Combine(carpetaComprobantes, $"Comprobante_Reserva_{reserva.Id}.txt");
+            string contenido = $"""
+                                COMPROBANTE DE RESERVA
+                                Reserva #{reserva.Id}
+                                Usuario: {reserva.UsuarioQueReservo.Nombre}
+                                Modelo: {reserva.ModeloReservado.Nombre}
+                                Precio: {reserva.ModeloReservado.Precio}
+                                Fecha de entrega prometida: {reserva.ModeloReservado.FechaDeEntregaPrometida:yyyy-MM-dd}
+                                Fecha de solicitud: {reserva.FechaCreacion:yyyy-MM-dd HH:mm:ss}
+                                Fecha de confirmación: {reserva.FechaUltimaActualizacion:yyyy-MM-dd HH:mm:ss}
+                                """;
+            await File.WriteAllTextAsync(ruta, contenido);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"No se pudo generar el comprobante de la reserva #{reserva.Id}: {e.Message}");
+        }
     }
 
     public Reserva CancelarReserva(Usuario solicitante, int idReserva)
