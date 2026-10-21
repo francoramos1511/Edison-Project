@@ -42,15 +42,16 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
     public void ProcesarEnSegundoPlano(Reserva reserva)
     {
-        cancelacionesDeReservasPendientes.TryAdd(reserva.Id, new CancellationTokenSource());
-        _ = DecidirReservaAsync(reserva);
+        CancellationTokenSource cancelacion = new CancellationTokenSource();
+        cancelacionesDeReservasPendientes.TryAdd(reserva.Id, cancelacion);
+        _ = DecidirReservaAsync(reserva, cancelacion.Token);
     }
 
-    private async Task DecidirReservaAsync(Reserva reserva)
+    private async Task DecidirReservaAsync(Reserva reserva, CancellationToken token)
     {
         try
         {
-            await Task.Delay(tiempoDeEspera * 1000);
+            await Task.Delay(tiempoDeEspera * 1000, token);
 
             Modelo modelo = reserva.ModeloReservado;
             EstadoReserva estadoFinal;
@@ -76,6 +77,9 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             if (estadoFinal == EstadoReserva.Confirmada)
                 logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
             EstadoReservaCambiado?.Invoke(reserva, estadoFinal);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception e)
         {
