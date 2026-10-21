@@ -125,6 +125,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
+        CancelarEsperaDeReserva(reserva.Id);
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Cancelada);
 
@@ -154,9 +155,19 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
         }
 
+        CancelarEsperaDeReserva(reserva.Id);
         logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
 
         return reserva;
+    }
+
+    private void CancelarEsperaDeReserva(int idReserva)
+    {
+        if (cancelacionesDeReservasPendientes.TryRemove(idReserva, out CancellationTokenSource? cancelacion))
+        {
+            cancelacion.Cancel();
+            cancelacion.Dispose();
+        }
     }
 }
