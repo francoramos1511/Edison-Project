@@ -1,0 +1,16 @@
+# Edison - Cliente
+# Imagen de una sola etapa (sin multi-stage build, por restricción de la letra del Obligatorio 2).
+# El Cliente es una app de consola interactiva: se corre con stdin_open/tty activos (ver docker-compose.yml).
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY Cliente/Cliente.csproj Cliente/
+RUN dotnet restore Cliente/Cliente.csproj
+
+COPY Common/ Common/
+COPY Cliente/ Cliente/
+RUN dotnet build Cliente/Cliente.csproj -c Release -o /out
+
+WORKDIR /out
+ENTRYPOINT ["dotnet", "Cliente.dll"]

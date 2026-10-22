@@ -1,0 +1,37 @@
+services:
+  servidor:
+    build:
+      context: .
+      dockerfile: Dockerfile.servidor
+    environment:
+      IpServidor: "0.0.0.0"
+      PuertoServidor: "6669"
+      TiempoDeEsperaDeReserva: "5"
+      # CarpetaComprobantes: "/out/Comprobantes"   # TODO (coordinar con feature/cancelacion-reservas, tarea 2.4)
+    ports:
+      - "6669:6669"
+    volumes:
+      - ./data/imagenes:/out/Imagenes
+      # - ./data/comprobantes:/out/Comprobantes   # TODO (coordinar con feature/cancelacion-reservas)
+    # depends_on:
+    #   mysql:
+    #     condition: service_healthy   # TODO: activar cuando feature/mysql sume el servicio
+
+  cliente:
+    build:
+      context: .
+      dockerfile: Dockerfile.cliente
+    environment:
+      IpServidor: "servidor"
+      PuertoServidor: "6669"
+      IpCliente: "0.0.0.0"
+      PuertoCliente: "0"
+    depends_on:
+      - servidor
+    stdin_open: true
+    tty: true
+
+  # mysql:
+  #   image: mysql:8.0
+  #   TODO: lo completa feature/mysql (tareas 4.1 y 4.8) -
+  #   environment, init.sql montado, healthcheck y volumen de datos.
