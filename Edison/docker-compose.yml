@@ -7,12 +7,12 @@ services:
       IpServidor: "0.0.0.0"
       PuertoServidor: "6669"
       TiempoDeEsperaDeReserva: "5"
-      # CarpetaComprobantes: "/out/Comprobantes"   # TODO (coordinar con feature/cancelacion-reservas, tarea 2.4)
+      CarpetaComprobantes: "/out/Comprobantes"
     ports:
       - "6669:6669"
     volumes:
       - ./data/imagenes:/out/Imagenes
-      # - ./data/comprobantes:/out/Comprobantes   # TODO (coordinar con feature/cancelacion-reservas)
+      - ./data/comprobantes:/out/Comprobantes
     # depends_on:
     #   mysql:
     #     condition: service_healthy   # TODO: activar cuando feature/mysql sume el servicio

@@ -9,15 +9,8 @@ docker compose up --build
 El `cliente` queda interactivo en la misma terminal (menú de consola). Para correrlo en otra terminal
 aparte: `docker compose run --rm cliente`.
 
-> **Estado actual (20/10):** con `docker compose up --build` el **servidor** levanta y queda escuchando
-> correctamente (probado). El **cliente** todavía no se conecta dentro del compose: `SettingsManager`
-> hoy solo lee `App.config`, así que ignora el `IpServidor: servidor` de este archivo y usa el valor
-> hardcodeado `127.0.0.1` de `Cliente/App.config` — dentro de su propio contenedor eso no resuelve al
-> servidor. Esto se resuelve solo cuando `feature/config-env` (tarea 3.1) mergee a `develop`; no hay nada
-> para arreglar acá. Para confirmar que la red de Docker en sí funciona mientras tanto:
-> ```
-> docker compose exec cliente bash -c 'exec 3<>/dev/tcp/servidor/6669 && echo CONECTA || echo NO-CONECTA'
-> ```
+> El cliente se conecta al servidor por el nombre del servicio (`IpServidor: servidor`): `SettingsManager`
+> lee la variable de entorno y `Cliente.cs` acepta tanto una IP como un nombre de host.
 
 ## Imágenes
 
@@ -27,13 +20,11 @@ para no arrastrar binarios compilados en otra plataforma al contexto de build.
 
 ## Variables de entorno (requerimiento 2 de la letra)
 
-`SettingsManager` va a leer primero la variable de entorno y, si no está, cae a `App.config`
-(tarea 3.1, Maca). **Propuesta**: que la variable de entorno se llame exactamente igual que la clave que ya
-usamos hoy en `App.config` (`ServidorConfig.ClaveIpServidor`, etc.) — así no hay dos nombres distintos para
-lo mismo y `SettingsManager.LeerConfig(clave)` queda en una sola línea:
-`Environment.GetEnvironmentVariable(clave) ?? ConfigurationManager.AppSettings[clave]`.
-
-Con esa convención, las variables que ya puedo fijar en `docker-compose.yml` son:
+`SettingsManager.LeerConfig(clave)` lee primero la variable de entorno y, si no está, cae a `App.config`:
+`Environment.GetEnvironmentVariable(clave) ?? appSettings[clave]`. **Convención acordada**: la variable de
+entorno se llama exactamente igual que la clave de `App.config` (`ServidorConfig.ClaveIpServidor`, etc.), así
+no hay dos nombres para lo mismo. `App.config` queda como valor por defecto para correr desde el IDE, y en
+Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
 
 | Variable                  | Dónde se usa | Valor en compose |
 |----------------------------|--------------|-------------------|
@@ -43,11 +34,14 @@ Con esa convención, las variables que ya puedo fijar en `docker-compose.yml` so
 | `IpServidor` / `PuertoServidor` | Cliente (para conectarse) | `servidor` / `6669` (nombre del servicio en compose, DNS interno) |
 | `IpCliente` / `PuertoCliente`   | Cliente | `0.0.0.0` / `0` |
 
-**Pendiente de confirmar con el equipo** (no es decisión mía sola):
-- Nombre de la variable para la carpeta de comprobantes (`feature/cancelacion-reservas`, tarea 2.4) — propongo
-  `CarpetaComprobantes`, mismo patrón que las de arriba. Queda comentado en `docker-compose.yml` hasta que
-  Franco confirme el nombre real que usa en el código.
-- Variables de conexión a MySQL (`feature/mysql`, tarea 4.2) — las agrega Maca cuando defina la cadena de conexión.
+### Cómo probarlo (con y sin variables)
+
+- **Sin variables** (toma `App.config`): `dotnet run --project Servidor` -> escucha en `0.0.0.0:6669`.
+- **Con variables**: en bash `PuertoServidor=7000 dotnet run --project Servidor`, en PowerShell
+  `$env:PuertoServidor="7000"; dotnet run --project Servidor` -> escucha en `7000`. El cliente igual:
+  `PuertoServidor=7000 dotnet run --project Cliente`.
+- **En Docker**: `docker compose exec servidor printenv | grep -E "Servidor|Reserva|Comprobantes"` muestra
+  los valores que está usando el contenedor.
 
 ## Volúmenes (requerimiento 2 de la letra: acceso a imágenes desde el host)
 
@@ -56,8 +50,8 @@ relativa al directorio de trabajo del proceso. Como el `Dockerfile.servidor` dej
 esa carpeta queda en `/out/Imagenes` dentro del contenedor. `docker-compose.yml` la monta como bind mount a
 `./data/imagenes` en el host, así las imágenes quedan accesibles desde la máquina host sin entrar al contenedor.
 
-Mismo mecanismo va a aplicar a los comprobantes del requerimiento 5 una vez que `feature/cancelacion-reservas`
-defina esa carpeta (ver tabla de arriba).
+Los comprobantes del requerimiento 5 usan el mismo mecanismo: `CarpetaComprobantes=/out/Comprobantes` montada
+en `./data/comprobantes`.
 
 ## Qué falta acá (no bloquea a nadie, se completa en orden)
 

@@ -1,10 +1,7 @@
 # Edison - Servidor
-# Imagen de una sola etapa (sin multi-stage build, por restricción de la letra del Obligatorio 2)
 FROM mcr.microsoft.com/dotnet/sdk:8.0
 WORKDIR /src
 
-# Restore primero solo con los .csproj, para aprovechar la cache de capas de Docker
-# cuando se reconstruye tras cambiar únicamente código fuente
 COPY Common/Common.csproj Common/
 COPY Dominio/Dominio.csproj Dominio/
 COPY Servidor/Servidor.csproj Servidor/
@@ -18,3 +15,8 @@ RUN dotnet build Servidor/Servidor.csproj -c Release -o /out
 WORKDIR /out
 EXPOSE 6669
 ENTRYPOINT ["dotnet", "Servidor.dll"]
+
+ENV IpServidor=0.0.0.0
+ENV PuertoServidor=6669
+ENV TiempoDeEsperaDeReserva=5
+ENV CarpetaComprobantes=Comprobantes

@@ -14,7 +14,7 @@ class AccionesMenu
     private const string CarpetaImagenes = "Imagenes";
 
     private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
-    private static AdministradorSesion administradorSesion = new AdministradorSesion();
+    private static AdministradorSesion administradorSesion = new AdministradorSesion(new SettingsManager());
     private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
     private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
     private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
