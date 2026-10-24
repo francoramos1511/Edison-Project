@@ -14,7 +14,8 @@ public class AdministradorSesion(FabricaDeConexiones fabrica)
 
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"INSERT INTO sesiones (nombre_usuario) VALUES ({usuario.Nombre})";
+        comando.CommandText = "INSERT INTO sesiones (nombre_usuario) VALUES (@nombreUsuario)";
+        comando.Parameters.AddWithValue("@nombreUsuario", usuario.Nombre);
         await comando.ExecuteNonQueryAsync();
 
         return new Sesion
@@ -28,7 +29,8 @@ public class AdministradorSesion(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"DELETE FROM sesiones WHERE id = {id}";
+        comando.CommandText = "DELETE FROM sesiones WHERE id = @id";
+        comando.Parameters.AddWithValue("@id", id);
         await comando.ExecuteNonQueryAsync();
     }
 
@@ -41,7 +43,8 @@ public class AdministradorSesion(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"SELECT id FROM sesiones WHERE nombre_usuario = {usuario.Nombre}";
+        comando.CommandText = "SELECT id FROM sesiones WHERE nombre_usuario = @nombreUsuario";
+        comando.Parameters.AddWithValue("@nombreUsuario", usuario.Nombre);
 
         object? id = await comando.ExecuteScalarAsync();
         return id == null ? null : new Sesion { Id = Convert.ToInt32(id), UsuarioQueInicioSesion = usuario };
@@ -51,7 +54,8 @@ public class AdministradorSesion(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"SELECT nombre_usuario FROM sesiones WHERE id = {id}";
+        comando.CommandText = "SELECT nombre_usuario FROM sesiones WHERE id = @id";
+        comando.Parameters.AddWithValue("@id", id);
 
         object? nombre = await comando.ExecuteScalarAsync();
         return nombre == null ? null : new Usuario { Nombre = (string)nombre };

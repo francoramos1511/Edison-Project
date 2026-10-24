@@ -11,8 +11,11 @@ public class AdministradorDeAccionesDeUsuario(FabricaDeConexiones fabrica)
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.CommandText = "INSERT INTO acciones_de_usuario (nombre_usuario, tipo, detalle, fecha) " +
-                              $"VALUES ({accion.UsuarioQueRealizoAccion.Nombre}, " +
-                              $"{accion.Tipo.ToString()}, {accion.Detalle}, {accion.Fecha})";
+                              "VALUES (@usuario, @tipo, @detalle, @fecha)";
+        comando.Parameters.AddWithValue("@usuario", accion.UsuarioQueRealizoAccion.Nombre);
+        comando.Parameters.AddWithValue("@tipo", accion.Tipo.ToString());
+        comando.Parameters.AddWithValue("@detalle", accion.Detalle);
+        comando.Parameters.AddWithValue("@fecha", accion.Fecha);
         await comando.ExecuteNonQueryAsync();
 
         accion.Id = (int)comando.LastInsertedId;
@@ -23,7 +26,8 @@ public class AdministradorDeAccionesDeUsuario(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"SELECT * FROM acciones_de_usuario WHERE nombre_usuario = {nombreDeUsuario} ORDER BY id";
+        comando.CommandText = "SELECT * FROM acciones_de_usuario WHERE nombre_usuario = @usuario ORDER BY id";
+        comando.Parameters.AddWithValue("@usuario", nombreDeUsuario);
 
         await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
         List<AccionDeUsuario> acciones = new();

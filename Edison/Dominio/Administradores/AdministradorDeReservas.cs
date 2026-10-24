@@ -12,8 +12,12 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.CommandText =
             "INSERT INTO reservas (nombre_usuario, nombre_modelo, fecha_creacion, fecha_ultima_actualizacion, estado) " +
-            $"VALUES ({reserva.UsuarioQueReservo.Nombre}, {reserva.ModeloReservado.Nombre}, {reserva.FechaCreacion}, " +
-            $"{reserva.FechaUltimaActualizacion}, {reserva.Estado.ToString()})";
+            "VALUES (@usuario, @modelo, @creacion, @actualizacion, @estado)";
+        comando.Parameters.AddWithValue("@usuario", reserva.UsuarioQueReservo.Nombre);
+        comando.Parameters.AddWithValue("@modelo", reserva.ModeloReservado.Nombre);
+        comando.Parameters.AddWithValue("@creacion", reserva.FechaCreacion);
+        comando.Parameters.AddWithValue("@actualizacion", reserva.FechaUltimaActualizacion);
+        comando.Parameters.AddWithValue("@estado", reserva.Estado.ToString());
         await comando.ExecuteNonQueryAsync();
 
         reserva.Id = (int)comando.LastInsertedId;
@@ -25,8 +29,12 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.CommandText =
-            $"UPDATE reservas SET estado = {reserva.Estado.ToString()}, fecha_ultima_actualizacion = {reserva.FechaUltimaActualizacion} " +
-            "WHERE id = {reserva.Id} AND estado = {estadoAnterior.ToString()}";
+            "UPDATE reservas SET estado = @estado, fecha_ultima_actualizacion = @actualizacion " +
+            "WHERE id = @id AND estado = @estadoAnterior";
+        comando.Parameters.AddWithValue("@estado", reserva.Estado.ToString());
+        comando.Parameters.AddWithValue("@actualizacion", reserva.FechaUltimaActualizacion);
+        comando.Parameters.AddWithValue("@id", reserva.Id);
+        comando.Parameters.AddWithValue("@estadoAnterior", estadoAnterior.ToString());
 
         return await comando.ExecuteNonQueryAsync() == 1;
     }
@@ -38,31 +46,32 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
 
     public async Task<Reserva?> ObtenerReserva(int id)
     {
-        return (await ConsultarReservas($"WHERE reservas.id = {id}")).FirstOrDefault();
+        return (await ConsultarReservas("WHERE reservas.id = @valor", id)).FirstOrDefault();
     }
 
     public async Task<List<Reserva>> ObtenerReservasDeModelo(string nombreDeModelo)
     {
-        return await ConsultarReservas($"WHERE reservas.nombre_modelo = {nombreDeModelo}");
+        return await ConsultarReservas("WHERE reservas.nombre_modelo = @valor", nombreDeModelo);
     }
 
     public async Task<List<Reserva>> ObtenerReservasActivasDeModelo(string nombreDeModelo)
     {
-        return await ConsultarReservas($"WHERE reservas.nombre_modelo = {nombreDeModelo} " +
-                                       "AND reservas.estado IN ('Pendiente', 'Confirmada')");
+        return await ConsultarReservas("WHERE reservas.nombre_modelo = @valor " +
+                                       "AND reservas.estado IN ('Pendiente', 'Confirmada')", nombreDeModelo);
     }
 
     public async Task<List<Reserva>> ObtenerReservasDeUsuario(string nombreDeUsuario)
     {
-        return await ConsultarReservas($"WHERE reservas.nombre_usuario = {nombreDeUsuario}");
+        return await ConsultarReservas("WHERE reservas.nombre_usuario = @valor", nombreDeUsuario);
     }
 
-    private async Task<List<Reserva>> ConsultarReservas(string condicion)
+    private async Task<List<Reserva>> ConsultarReservas(string condicion, object? valor = null)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.CommandText = "SELECT * FROM reservas JOIN modelos ON modelos.nombre = reservas.nombre_modelo " +
                               $"{condicion} ORDER BY reservas.id";
+        comando.Parameters.AddWithValue("@valor", valor);
 
         await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
         List<Reserva> reservas = new();

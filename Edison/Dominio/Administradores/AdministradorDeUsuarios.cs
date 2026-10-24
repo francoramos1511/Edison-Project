@@ -11,8 +11,9 @@ public class AdministradorDeUsuarios(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText =
-            $"INSERT INTO usuarios (nombre, contrasena) VALUES ({usuario.Nombre}, {usuario.Contrasena})";
+        comando.CommandText = "INSERT INTO usuarios (nombre, contrasena) VALUES (@nombre, @contrasena)";
+        comando.Parameters.AddWithValue("@nombre", usuario.Nombre);
+        comando.Parameters.AddWithValue("@contrasena", usuario.Contrasena);
 
         try
         {
@@ -30,7 +31,8 @@ public class AdministradorDeUsuarios(FabricaDeConexiones fabrica)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText = $"SELECT contrasena FROM usuarios WHERE nombre = {nombreDeUsuario}";
+        comando.CommandText = "SELECT contrasena FROM usuarios WHERE nombre = @nombre";
+        comando.Parameters.AddWithValue("@nombre", nombreDeUsuario);
 
         object? contrasena = await comando.ExecuteScalarAsync();
         return contrasena == null ? null : new Usuario { Nombre = nombreDeUsuario, Contrasena = (string)contrasena };

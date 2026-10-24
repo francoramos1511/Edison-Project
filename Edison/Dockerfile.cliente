@@ -8,6 +8,7 @@ RUN dotnet restore Cliente/Cliente.csproj
 
 COPY Common/ Common/
 COPY Cliente/ Cliente/
+RUN dotnet publish Cliente/Cliente.csproj -c Release -o /out
 
 WORKDIR /out
 ENTRYPOINT ["dotnet", "Cliente.dll"]

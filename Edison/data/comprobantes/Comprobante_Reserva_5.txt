@@ -1,0 +1,8 @@
+COMPROBANTE DE RESERVA
+Reserva #5
+Usuario: Maruzensky
+Modelo: Lamborghini Countach LP5000 QV
+Precio: 350000.00
+Fecha de entrega prometida: 2027-03-15
+Fecha de solicitud: 2026-09-17 20:15:00
+Fecha de confirmación: 2026-10-24 13:45:46
