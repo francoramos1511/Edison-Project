@@ -1,58 +1,38 @@
-﻿using Dominio.Modelos;
+﻿using Dominio.Database;
+using Dominio.Excepciones;
+using Dominio.Modelos;
+using MySqlConnector;
 
 namespace Dominio.Administradores;
 
-public class AdministradorDeUsuarios
+public class AdministradorDeUsuarios(FabricaDeConexiones fabrica)
 {
-    private readonly List<Usuario> _usuarios = new();
-    private readonly object _lock = new();
-
-    public Usuario AgregarUsuario(Usuario usuario)
+    public async Task<Usuario> AgregarUsuario(Usuario usuario)
     {
-        lock (_lock)
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            $"INSERT INTO usuarios (nombre, contrasena) VALUES ({usuario.Nombre}, {usuario.Contrasena})";
+
+        try
         {
-            _usuarios.Add(usuario);
+            await comando.ExecuteNonQueryAsync();
         }
+        catch (MySqlException ex)
+        {
+            throw new UsuarioExistenteException("Ya existe un usuario con ese nombre.");
+        }
+
         return usuario;
     }
 
-    public Usuario? BorrarUsuario(string nombreDeUsuario)
+    public async Task<Usuario?> ObtenerUsuario(string nombreDeUsuario)
     {
-        lock (_lock)
-        {
-            var usuario = _usuarios.FirstOrDefault(u => u.Nombre == nombreDeUsuario);
-            if (usuario == null) return null;
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = $"SELECT contrasena FROM usuarios WHERE nombre = {nombreDeUsuario}";
 
-            _usuarios.Remove(usuario);
-            return usuario;
-        }
-    }
-
-    public Usuario ModificarUsuario(Usuario usuario)
-    {
-        lock (_lock)
-        {
-            var index = _usuarios.FindIndex(u => u.Nombre == usuario.Nombre);
-            if (index == -1) throw new Exception("Usuario no encontrado.");
-
-            _usuarios[index] = usuario;
-        }
-        return usuario;
-    }
-
-    public List<Usuario> ObtenerTodosLosUsuarios()
-    {
-        lock (_lock)
-        {
-            return new List<Usuario>(_usuarios);
-        }
-    }
-
-    public Usuario? ObtenerUsuario(string nombreDeUsuario)
-    {
-        lock (_lock)
-        {
-            return _usuarios.FirstOrDefault(u => u.Nombre == nombreDeUsuario);
-        }
+        object? contrasena = await comando.ExecuteScalarAsync();
+        return contrasena == null ? null : new Usuario { Nombre = nombreDeUsuario, Contrasena = (string)contrasena };
     }
 }

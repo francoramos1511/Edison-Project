@@ -1,87 +1,81 @@
-﻿using Dominio.Modelos;
+﻿using Dominio.Database;
+using Dominio.Modelos;
+using MySqlConnector;
 
 namespace Dominio.Administradores;
 
-public class AdministradorDeReservas
+public class AdministradorDeReservas(FabricaDeConexiones fabrica)
 {
-    private readonly List<Reserva> _reservas = new();
-    private readonly object _lock = new();
-
-    public Reserva AgregarReserva(Reserva reserva)
+    public async Task<Reserva> AgregarReserva(Reserva reserva)
     {
-        lock (_lock)
-        {
-            int idPrevia = _reservas.Count <= 0 ? 0 : _reservas.Max(r => r.Id);
-            reserva.Id = ++idPrevia;
-            _reservas.Add(reserva);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            "INSERT INTO reservas (nombre_usuario, nombre_modelo, fecha_creacion, fecha_ultima_actualizacion, estado) " +
+            $"VALUES ({reserva.UsuarioQueReservo.Nombre}, {reserva.ModeloReservado.Nombre}, {reserva.FechaCreacion}, " +
+            $"{reserva.FechaUltimaActualizacion}, {reserva.Estado.ToString()})";
+        await comando.ExecuteNonQueryAsync();
 
+        reserva.Id = (int)comando.LastInsertedId;
         return reserva;
     }
 
-    public Reserva? BorrarReserva(int id)
+    public async Task<bool> ModificarReserva(Reserva reserva, EstadoReserva estadoAnterior)
     {
-        lock (_lock)
-        {
-            var reserva = _reservas.FirstOrDefault(r => r.Id == id);
-            if (reserva == null) return null;
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            $"UPDATE reservas SET estado = {reserva.Estado.ToString()}, fecha_ultima_actualizacion = {reserva.FechaUltimaActualizacion} " +
+            "WHERE id = {reserva.Id} AND estado = {estadoAnterior.ToString()}";
 
-            _reservas.Remove(reserva);
-            return reserva;
-        }
+        return await comando.ExecuteNonQueryAsync() == 1;
     }
 
-    public Reserva ModificarReserva(Reserva reserva)
+    public async Task<List<Reserva>> ObtenerTodasLasReservas()
     {
-        lock (_lock)
-        {
-            var index = _reservas.FindIndex(r => r.Id == reserva.Id);
-            if (index == -1) throw new Exception("Reserva no encontrado.");
-
-            _reservas[index] = reserva;
-        }
-
-        return reserva;
+        return await ConsultarReservas("");
     }
 
-    public List<Reserva> ObtenerTodasLasReservas()
+    public async Task<Reserva?> ObtenerReserva(int id)
     {
-        lock (_lock)
-        {
-            return new List<Reserva>(_reservas);
-        }
+        return (await ConsultarReservas($"WHERE reservas.id = {id}")).FirstOrDefault();
     }
 
-    public Reserva? ObtenerReserva(int id)
+    public async Task<List<Reserva>> ObtenerReservasDeModelo(string nombreDeModelo)
     {
-        lock (_lock)
-        {
-            return _reservas.FirstOrDefault(r => r.Id == id);
-        }
+        return await ConsultarReservas($"WHERE reservas.nombre_modelo = {nombreDeModelo}");
     }
 
-    public List<Reserva> ObtenerReservasDeModelo(string nombreDeModelo)
+    public async Task<List<Reserva>> ObtenerReservasActivasDeModelo(string nombreDeModelo)
     {
-        lock (_lock)
-        {
-            return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo);
-        }
+        return await ConsultarReservas($"WHERE reservas.nombre_modelo = {nombreDeModelo} " +
+                                       "AND reservas.estado IN ('Pendiente', 'Confirmada')");
     }
 
-    public List<Reserva> ObtenerReservasActivasDeModelo(string nombreDeModelo)
+    public async Task<List<Reserva>> ObtenerReservasDeUsuario(string nombreDeUsuario)
     {
-        lock (_lock)
-        {
-            return _reservas.FindAll(r => r.ModeloReservado.Nombre == nombreDeModelo
-                                          && (r.Estado == EstadoReserva.Pendiente || r.Estado == EstadoReserva.Confirmada));
-        }
+        return await ConsultarReservas($"WHERE reservas.nombre_usuario = {nombreDeUsuario}");
     }
 
-    public List<Reserva> ObtenerReservasDeUsuario(string nombreDeUsuario)
+    private async Task<List<Reserva>> ConsultarReservas(string condicion)
     {
-        lock (_lock)
-        {
-            return _reservas.FindAll(r => r.UsuarioQueReservo.Nombre == nombreDeUsuario);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "SELECT * FROM reservas JOIN modelos ON modelos.nombre = reservas.nombre_modelo " +
+                              $"{condicion} ORDER BY reservas.id";
+
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        List<Reserva> reservas = new();
+        while (await lector.ReadAsync())
+            reservas.Add(new Reserva
+            {
+                Id = lector.GetInt32("id"),
+                UsuarioQueReservo = new Usuario { Nombre = lector.GetString("nombre_usuario") },
+                ModeloReservado = AdministradorDeModelos.LeerModelo(lector),
+                FechaCreacion = lector.GetDateTime("fecha_creacion"),
+                FechaUltimaActualizacion = lector.GetDateTime("fecha_ultima_actualizacion"),
+                Estado = Enum.Parse<EstadoReserva>(lector.GetString("estado"))
+            });
+        return reservas;
     }
 }

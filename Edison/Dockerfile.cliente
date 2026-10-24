@@ -12,7 +12,7 @@ COPY Cliente/ Cliente/
 WORKDIR /out
 ENTRYPOINT ["dotnet", "Cliente.dll"]
 
-ENV IpServidor=127.0.0.1
+ENV IpServidor=servidor
 ENV PuertoServidor=6669
-ENV IpCliente=127.0.0.1
+ENV IpCliente=0.0.0.0
 ENV PuertoCliente=0

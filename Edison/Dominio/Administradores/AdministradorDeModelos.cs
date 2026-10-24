@@ -1,100 +1,107 @@
-﻿using Dominio.Modelos;
+﻿using Dominio.Database;
+using Dominio.Modelos;
+using MySqlConnector;
 
 namespace Dominio.Administradores;
 
-public class AdministradorDeModelos
+public class AdministradorDeModelos(FabricaDeConexiones fabrica)
 {
-    private readonly List<Modelo> _modelos = new();
-    private readonly object _lock = new();
-
-    public Modelo AgregarModelo(Modelo modelo)
+    public async Task<Modelo> AgregarModelo(Modelo modelo)
     {
-        lock (_lock)
-        {
-            _modelos.Add(modelo);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            "INSERT INTO modelos (nombre, nombre_usuario_creador, descripcion, precio, fecha_entrega_prometida, stock_inicial, imagen, disponible) " +
+            $"VALUES ({modelo.Nombre}, {modelo.UsuarioQueLoCreo.Nombre}, {modelo.Descripcion}, {modelo.Precio}, {modelo.FechaDeEntregaPrometida}, {modelo.StockInicial}, {modelo.Imagen}, {modelo.disponible})";
+        await comando.ExecuteNonQueryAsync();
 
         return modelo;
     }
 
-    public Modelo? BorrarModelo(string nombre)
+    public async Task<Modelo?> BorrarModelo(string nombre)
     {
-        lock (_lock)
-        {
-            var modelo = _modelos.FirstOrDefault(r => r.Nombre == nombre);
-            if (modelo == null) return null;
+        var modelo = await ObtenerModelo(nombre);
+        if (modelo == null) return null;
 
-            _modelos.Remove(modelo);
-            return modelo;
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = $"DELETE FROM modelos WHERE nombre = {nombre}";
+        await comando.ExecuteNonQueryAsync();
+        return modelo;
     }
 
-    public Modelo ModificarModelo(Modelo modelo)
+    public async Task<Modelo> ModificarModelo(Modelo modelo)
     {
-        lock (_lock)
-        {
-            var modeloActual = _modelos.FirstOrDefault(m => m.Nombre == modelo.Nombre)
-                               ?? throw new Exception("Modelo no encontrado.");
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            $"UPDATE modelos SET descripcion = {modelo.Descripcion}, precio = {modelo.Precio}, fecha_entrega_prometida = {modelo.FechaDeEntregaPrometida}, " +
+            $"stock_inicial = {modelo.StockInicial}, imagen = {modelo.Imagen}, disponible = {modelo.disponible} WHERE nombre = {modelo.Nombre}";
 
-            modeloActual.Descripcion = modelo.Descripcion;
-            modeloActual.Precio = modelo.Precio;
-            modeloActual.FechaDeEntregaPrometida = modelo.FechaDeEntregaPrometida;
-            modeloActual.StockInicial = modelo.StockInicial;
-            modeloActual.Imagen = modelo.Imagen;
-            modeloActual.disponible = modelo.disponible;
-            return modeloActual;
-        }
+        if (await comando.ExecuteNonQueryAsync() == 0)
+            throw new Exception("Modelo no encontrado.");
+        return modelo;
     }
 
-    public List<Modelo> ObtenerTodosLosModelos()
+    public async Task<List<Modelo>> ObtenerTodosLosModelos()
     {
-        lock (_lock)
-        {
-            return new List<Modelo>(_modelos);
-        }
+        return await ConsultarModelos("");
     }
 
-    public Modelo? ObtenerModelo(string nombre)
+    public async Task<Modelo?> ObtenerModelo(string nombre)
     {
-        lock (_lock)
-        {
-            return _modelos.FirstOrDefault(r => r.Nombre == nombre);
-        }
+        return (await ConsultarModelos($"WHERE nombre = {nombre}")).FirstOrDefault();
     }
 
-    public List<Modelo> ObtenerTodosLosModelosDisponibles()
+    public async Task<List<Modelo>> ObtenerTodosLosModelosDisponibles()
     {
-        lock (_lock)
-        {
-            return _modelos.FindAll(m => m.disponible);
-        }
+        return await ConsultarModelos("WHERE disponible");
     }
 
     public List<Modelo> ObtenerTodosLosModelosConTexto(string busqueda, List<Modelo>? modelosYaFiltrados)
     {
-        lock (_lock)
-        {
-            List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
-            return aFiltrar.FindAll(m => m.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
-                                         || m.Descripcion.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
-        }
+        return modelosYaFiltrados.FindAll(m => m.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                                               || m.Descripcion.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
     }
 
-    public List<Modelo> ObtenerTodosLosModelosRangoPrecio(decimal? precioMin, decimal? precioMax, List<Modelo>? modelosYaFiltrados)
+    public List<Modelo> ObtenerTodosLosModelosRangoPrecio(decimal? precioMin, decimal? precioMax,
+        List<Modelo>? modelosYaFiltrados)
     {
-        lock (_lock)
-        {
-            List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
-            return aFiltrar.FindAll(m => m.Precio >= (precioMin ?? 0) && m.Precio <= (precioMax ?? decimal.MaxValue));
-        }
+        return modelosYaFiltrados.FindAll(m =>
+            m.Precio >= (precioMin ?? 0) && m.Precio <= (precioMax ?? decimal.MaxValue));
     }
 
-    public List<Modelo> ObtenerTodosLosModelosConFechaDeEntregaAntesDe(DateTime fechaLimite, List<Modelo>? modelosYaFiltrados)
+    public List<Modelo> ObtenerTodosLosModelosConFechaDeEntregaAntesDe(DateTime fechaLimite,
+        List<Modelo>? modelosYaFiltrados)
     {
-        lock (_lock)
+        return modelosYaFiltrados.FindAll(m => m.FechaDeEntregaPrometida <= fechaLimite);
+    }
+
+    private async Task<List<Modelo>> ConsultarModelos(string condicion)
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = $"SELECT * FROM modelos {condicion} ORDER BY nombre";
+
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        List<Modelo> modelos = new();
+        while (await lector.ReadAsync())
+            modelos.Add(LeerModelo(lector));
+        return modelos;
+    }
+
+    internal static Modelo LeerModelo(MySqlDataReader lector)
+    {
+        return new Modelo
         {
-            List<Modelo> aFiltrar = modelosYaFiltrados ?? _modelos;
-            return aFiltrar.FindAll(m => m.FechaDeEntregaPrometida <= fechaLimite);
-        }
+            Nombre = lector.GetString("nombre"),
+            UsuarioQueLoCreo = new Usuario { Nombre = lector.GetString("nombre_usuario_creador") },
+            Descripcion = lector.GetString("descripcion"),
+            Precio = lector.GetDecimal("precio"),
+            FechaDeEntregaPrometida = lector.GetDateTime("fecha_entrega_prometida"),
+            StockInicial = lector.GetInt32("stock_inicial"),
+            Imagen = lector["imagen"] as string,
+            disponible = lector.GetBoolean("disponible")
+        };
     }
 }

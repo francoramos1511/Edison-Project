@@ -6,22 +6,17 @@ namespace Dominio.Servicios;
 
 public class LogicaUsuario(AdministradorDeUsuarios administrador)
 {
-    private readonly object _lock = new();
-
-    public Usuario CrearCuenta(Usuario usuario)
+    public async Task<Usuario> CrearCuenta(Usuario usuario)
     {
-        lock (_lock)
-        {
-            if (administrador.ObtenerUsuario(usuario.Nombre) != null)
-                throw new UsuarioExistenteException("Ya existe un usuario con ese nombre.");
+        if (await administrador.ObtenerUsuario(usuario.Nombre) != null)
+            throw new UsuarioExistenteException("Ya existe un usuario con ese nombre.");
 
-            return administrador.AgregarUsuario(usuario);
-        }
+        return await administrador.AgregarUsuario(usuario);
     }
 
-    public Usuario ElUsuarioEsValido(Usuario usuario)
+    public async Task<Usuario> ElUsuarioEsValido(Usuario usuario)
     {
-        var usuarioEncontrado = administrador.ObtenerUsuario(usuario.Nombre);
+        var usuarioEncontrado = await administrador.ObtenerUsuario(usuario.Nombre);
 
         if (usuarioEncontrado == null)
             throw new CredencialesInvalidasException("Usuario no encontrado.");

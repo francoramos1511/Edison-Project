@@ -31,6 +31,7 @@ Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
 | `IpServidor`               | Servidor     | `0.0.0.0`         |
 | `PuertoServidor`           | Servidor     | `6669`            |
 | `TiempoDeEsperaDeReserva`  | Servidor     | `5`               |
+| `CarpetaComprobantes`      | Servidor     | `/out/Comprobantes` |
 | `IpServidor` / `PuertoServidor` | Cliente (para conectarse) | `servidor` / `6669` (nombre del servicio en compose, DNS interno) |
 | `IpCliente` / `PuertoCliente`   | Cliente | `0.0.0.0` / `0` |
 
@@ -58,5 +59,5 @@ en `./data/comprobantes`.
 - [ ] Sumar el servicio `mysql` al compose + `healthcheck` + `depends_on` (después de que `feature/mysql`
       tenga el `init.sql` y la cadena de conexión definidos)
 - [ ] Montar `init.sql` como volumen de inicialización de MySQL
-- [ ] Confirmar y descomentar la variable/volumen de comprobantes
+- [x] Confirmar y descomentar la variable/volumen de comprobantes
 - [ ] Probar el circuito completo end-to-end con `docker compose up`

@@ -1,37 +1,41 @@
+using Dominio.Database;
 using Dominio.Modelos;
+using MySqlConnector;
 
 namespace Dominio.Administradores;
 
-public class AdministradorDeAccionesDeUsuario
+public class AdministradorDeAccionesDeUsuario(FabricaDeConexiones fabrica)
 {
-    private readonly List<AccionDeUsuario> _acciones = new();
-    private readonly object _lock = new();
-
-    public AccionDeUsuario AgregarAccion(AccionDeUsuario accion)
+    public async Task<AccionDeUsuario> AgregarAccion(AccionDeUsuario accion)
     {
-        lock (_lock)
-        {
-            int idPrevia = _acciones.Count <= 0 ? 0 : _acciones.Max(a => a.Id);
-            accion.Id = ++idPrevia;
-            _acciones.Add(accion);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "INSERT INTO acciones_de_usuario (nombre_usuario, tipo, detalle, fecha) " +
+                              $"VALUES ({accion.UsuarioQueRealizoAccion.Nombre}, " +
+                              $"{accion.Tipo.ToString()}, {accion.Detalle}, {accion.Fecha})";
+        await comando.ExecuteNonQueryAsync();
 
+        accion.Id = (int)comando.LastInsertedId;
         return accion;
     }
 
-    public List<AccionDeUsuario> ObtenerTodasLasAcciones()
+    public async Task<List<AccionDeUsuario>> ObtenerAccionesDeUsuario(string nombreDeUsuario)
     {
-        lock (_lock)
-        {
-            return new List<AccionDeUsuario>(_acciones);
-        }
-    }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = $"SELECT * FROM acciones_de_usuario WHERE nombre_usuario = {nombreDeUsuario} ORDER BY id";
 
-    public List<AccionDeUsuario> ObtenerAccionesDeUsuario(string nombreDeUsuario)
-    {
-        lock (_lock)
-        {
-            return _acciones.FindAll(a => a.UsuarioQueRealizoAccion.Nombre == nombreDeUsuario);
-        }
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        List<AccionDeUsuario> acciones = new();
+        while (await lector.ReadAsync())
+            acciones.Add(new AccionDeUsuario
+            {
+                Id = lector.GetInt32("id"),
+                Tipo = Enum.Parse<TipoDeAccion>(lector.GetString("tipo")),
+                Detalle = lector["detalle"] as string,
+                Fecha = lector.GetDateTime("fecha"),
+                UsuarioQueRealizoAccion = new Usuario { Nombre = nombreDeUsuario }
+            });
+        return acciones;
     }
 }
