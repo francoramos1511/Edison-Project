@@ -62,3 +62,6 @@ nunit-*.xml
 
 # Rider: estado local del IDE (layout, archivos abiertos, historial)
 **/.idea/**/workspace.xml
+
+# Docker: datos locales generados por los bind mounts (imágenes y comprobantes de prueba)
+/Edison/data/
