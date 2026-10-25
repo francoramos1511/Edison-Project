@@ -1,0 +1,18 @@
+# Edison - Cliente
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY Cliente/Cliente.csproj Cliente/
+RUN dotnet restore Cliente/Cliente.csproj
+
+COPY Common/ Common/
+COPY Cliente/ Cliente/
+
+WORKDIR /out
+ENTRYPOINT ["dotnet", "Cliente.dll"]
+
+ENV IpServidor=127.0.0.1
+ENV PuertoServidor=6669
+ENV IpCliente=127.0.0.1
+ENV PuertoCliente=0

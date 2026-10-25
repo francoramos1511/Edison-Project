@@ -22,7 +22,7 @@ class Cliente
         IPEndPoint localEndPoint = new IPEndPoint(ipCliente, puertoCliente);
         TcpClient clienteTcp = new TcpClient(localEndPoint);
 
-        IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
+        string ipServidor = settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor);
         int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
 
         try

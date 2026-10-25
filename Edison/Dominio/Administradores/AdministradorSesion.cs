@@ -1,13 +1,31 @@
+using Common;
+using Dominio.Database;
 using Dominio.Modelos;
+using MySqlConnector;
 
 namespace Dominio.Administradores;
 
 public class AdministradorSesion
 {
+    private readonly string connectionString;
+    
     private readonly List<Sesion> _sesiones = new();
     private readonly object _lock = new();
     private int _siguienteId = 1;
 
+    public AdministradorSesion(SettingsManager settings)
+    {
+        MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
+        {
+            Server = settings.LeerConfig(BaseDeDatosConfig.ClaveHost),
+            Port = uint.Parse(settings.LeerConfig(BaseDeDatosConfig.ClavePuerto)),
+            Database = settings.LeerConfig(BaseDeDatosConfig.ClaveNombre),
+            UserID = settings.LeerConfig(BaseDeDatosConfig.ClaveUsuario),
+            Password = settings.LeerConfig(BaseDeDatosConfig.ClaveContrasena),
+        };
+        connectionString = builder.ConnectionString;
+    }
+    
     public Sesion IniciarSesion(Usuario usuario)
     {
         lock (_lock)
