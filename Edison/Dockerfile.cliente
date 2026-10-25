@@ -11,7 +11,7 @@ COPY Cliente/ Cliente/
 RUN dotnet publish Cliente/Cliente.csproj -c Release -o /out
 
 WORKDIR /out
-ENTRYPOINT ["dotnet", "Cliente.dll"]
+ENTRYPOINT ["/bin/sh", "-c", "until bash -c \"exec 3<>/dev/tcp/$IpServidor/$PuertoServidor\" 2>/dev/null; do echo 'Esperando a que el servidor esté disponible...'; sleep 1; done; exec dotnet Cliente.dll"]
 
 ENV IpServidor=servidor
 ENV PuertoServidor=6669
