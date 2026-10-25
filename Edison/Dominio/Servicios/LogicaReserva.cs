@@ -5,23 +5,23 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaReserva(AdministradorDeReservas administradorDeReservas, AdministradorDeModelos administradorDeModelos, LogicaHistorial logicaHistorial, object lockModelosYReservas)
+public class LogicaReserva(AdministradorDeReservas administradorDeReservas, AdministradorDeModelos administradorDeModelos, LogicaHistorial logicaHistorial, SemaphoreSlim lockModelosYReservas)
 {
-    private readonly object _lockDecision = lockModelosYReservas;
     private int tiempoDeEspera = 5;
     private string carpetaComprobantes = "Comprobantes";
     private readonly ConcurrentDictionary<int, CancellationTokenSource> cancelacionesDeReservasPendientes = new();
 
     public event Action<Reserva, EstadoReserva>? EstadoReservaCambiado;
 
-    public Reserva SolicitarReserva(Usuario usuarioQueReservo, string nombreModelo)
+    public async Task<Reserva> SolicitarReserva(Usuario usuarioQueReservo, string nombreModelo)
     {
         Reserva reserva;
         Modelo modeloAReservar;
 
-        lock (_lockDecision)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            modeloAReservar = administradorDeModelos.ObtenerModelo(nombreModelo)
+            modeloAReservar = await administradorDeModelos.ObtenerModelo(nombreModelo)
                                ?? throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             reserva = new Reserva
@@ -32,9 +32,10 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 FechaUltimaActualizacion = DateTime.Now,
                 Estado = EstadoReserva.Pendiente
             };
-            reserva = administradorDeReservas.AgregarReserva(reserva);
+            reserva = await administradorDeReservas.AgregarReserva(reserva);
         }
-        logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
+        finally { lockModelosYReservas.Release(); }
+        await logicaHistorial.RegistrarAccion(usuarioQueReservo, TipoDeAccion.ReservaSolicitada, modeloAReservar.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Pendiente);
 
         ProcesarEnSegundoPlano(reserva);
@@ -48,6 +49,12 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         _ = DecidirReservaAsync(reserva, cancelacion.Token);
     }
 
+    public async Task ReanudarReservasPendientes()
+    {
+        foreach (Reserva reserva in (await administradorDeReservas.ObtenerTodasLasReservas()).FindAll(r => r.Estado == EstadoReserva.Pendiente))
+            ProcesarEnSegundoPlano(reserva);
+    }
+
     private async Task DecidirReservaAsync(Reserva reserva, CancellationToken token)
     {
         try
@@ -56,27 +63,30 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
             Modelo modelo = reserva.ModeloReservado;
             EstadoReserva estadoFinal;
-            lock (_lockDecision)
+            await lockModelosYReservas.WaitAsync();
+            try
             {
-                if (reserva.Estado != EstadoReserva.Pendiente)
-                    return;
+                modelo = reserva.ModeloReservado = (await administradorDeModelos.ObtenerModelo (modelo.Nombre))!;
 
-                List<Reserva> reservasConfirmadas = administradorDeReservas
-                    .ObtenerReservasDeModelo(modelo.Nombre)
+                List<Reserva> reservasConfirmadas = (await administradorDeReservas
+                    .ObtenerReservasDeModelo(modelo.Nombre))
                     .FindAll(r => r.Estado == EstadoReserva.Confirmada);
                 reserva.Estado = modelo.StockInicial <= reservasConfirmadas.Count
                     ? EstadoReserva.Rechazada
                     : EstadoReserva.Confirmada;
                 reserva.FechaUltimaActualizacion = DateTime.Now;
-                administradorDeReservas.ModificarReserva(reserva);
+                if (!await administradorDeReservas.ModificarReserva(reserva, EstadoReserva.Pendiente))
+                    return; 
                 estadoFinal = reserva.Estado;
 
-                List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre);
+                List<Reserva> reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre);
                 modelo.disponible = modelo.StockInicial > reservasActivas.Count;
+                await administradorDeModelos.ModificarModelo(modelo);
             }
+            finally { lockModelosYReservas.Release(); }
 
             if (estadoFinal == EstadoReserva.Confirmada)
-                logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
+                await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.CompraRealizada, modelo.Nombre);
             EstadoReservaCambiado?.Invoke(reserva, estadoFinal);
 
             if (estadoFinal == EstadoReserva.Confirmada)
@@ -96,9 +106,9 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         }
     }
 
-    public List<Reserva> ConsultarReservasDeUsuario(Usuario usuario)
+    public async Task<List<Reserva>> ConsultarReservasDeUsuario(Usuario usuario)
     {
-        return administradorDeReservas.ObtenerReservasDeUsuario(usuario.Nombre);
+        return await administradorDeReservas.ObtenerReservasDeUsuario(usuario.Nombre);
     }
 
     public void ConfigurarTiempoDeEspera(int nuevoTiempoDeEspera)
@@ -135,12 +145,13 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         }
     }
 
-    public Reserva CancelarReserva(Usuario solicitante, int idReserva)
+    public async Task<Reserva> CancelarReserva(Usuario solicitante, int idReserva)
     {
         Reserva? reserva;
-        lock (_lockDecision)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            reserva = administradorDeReservas.ObtenerReserva(idReserva);
+            reserva = await administradorDeReservas.ObtenerReserva(idReserva);
             if (reserva == null)
                 throw new OperacionInvalidaException("No se ha encontrado la reserva.");
             if (reserva.UsuarioQueReservo.Nombre != solicitante.Nombre)
@@ -150,27 +161,32 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva ya fue cancelada.");
 
+            EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Cancelada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
-            reserva = administradorDeReservas.ModificarReserva(reserva);
+            if (!await administradorDeReservas.ModificarReserva(reserva, estadoAnterior))
+                throw new OperacionInvalidaException("La reserva cambió de estado, intente nuevamente.");
 
-            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
+            List<Reserva> reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
+            await administradorDeModelos.ModificarModelo(reserva.ModeloReservado);
         }
+        finally { lockModelosYReservas.Release(); }
 
         CancelarEsperaDeReserva(reserva.Id);
-        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
+        await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaCancelada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Cancelada);
 
         return reserva;
     }
    
-    public Reserva RechazarReserva(Usuario solicitante, int idReserva)
+    public async Task<Reserva> RechazarReserva(Usuario solicitante, int idReserva)
     {
         Reserva? reserva;
-        lock (_lockDecision)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            reserva = administradorDeReservas.ObtenerReserva(idReserva);
+            reserva = await administradorDeReservas.ObtenerReserva(idReserva);
             if (reserva == null)
                 throw new OperacionInvalidaException("No se ha encontrado la reserva.");
             if (reserva.ModeloReservado.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
@@ -180,16 +196,20 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
 
+            EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Rechazada;
             reserva.FechaUltimaActualizacion = DateTime.Now;
-            reserva = administradorDeReservas.ModificarReserva(reserva);
+            if (!await administradorDeReservas.ModificarReserva(reserva, estadoAnterior))
+                throw new OperacionInvalidaException("La reserva cambió de estado, intente nuevamente.");
 
-            List<Reserva> reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
+            List<Reserva> reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(reserva.ModeloReservado.Nombre);
             reserva.ModeloReservado.disponible = reserva.ModeloReservado.StockInicial > reservasActivas.Count;
+            await administradorDeModelos.ModificarModelo(reserva.ModeloReservado);
         }
+        finally { lockModelosYReservas.Release(); }
 
         CancelarEsperaDeReserva(reserva.Id);
-        logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
+        await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
 
         return reserva;

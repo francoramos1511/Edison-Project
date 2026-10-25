@@ -4,15 +4,14 @@ using Dominio.Modelos;
 
 namespace Dominio.Servicios;
 
-public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial, object lockModelosYReservas)
+public class LogicaModelo(AdministradorDeModelos administradorDeModelos, AdministradorDeReservas administradorDeReservas, LogicaHistorial logicaHistorial, SemaphoreSlim lockModelosYReservas)
 {
-    private readonly object _lock = lockModelosYReservas;
-
-    public Modelo AgregarModelo(Usuario creador, Modelo modelo)
+    public async Task<Modelo> AgregarModelo(Usuario creador, Modelo modelo)
     {
-        lock (_lock)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            if (administradorDeModelos.ObtenerModelo(modelo.Nombre) != null)
+            if (await administradorDeModelos.ObtenerModelo(modelo.Nombre) != null)
                 throw new ModeloExistenteException("Ya existe un modelo con ese nombre.");
 
             if (modelo.Precio < 0)
@@ -24,17 +23,19 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modelo.UsuarioQueLoCreo = creador;
             modelo.disponible = true;
 
-            var modeloCreado = administradorDeModelos.AgregarModelo(modelo);
-            logicaHistorial.RegistrarAccion(creador, TipoDeAccion.ModeloCreado, modelo.Nombre);
+            var modeloCreado = await administradorDeModelos.AgregarModelo(modelo);
+            await logicaHistorial.RegistrarAccion(creador, TipoDeAccion.ModeloCreado, modelo.Nombre);
             return modeloCreado;
         }
+        finally { lockModelosYReservas.Release(); }
     }
 
-    public Modelo ModificarModelo(Usuario solicitante, Modelo modeloModificado)
+    public async Task<Modelo> ModificarModelo(Usuario solicitante, Modelo modeloModificado)
     {
-        lock (_lock)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            var modeloActual = administradorDeModelos.ObtenerModelo(modeloModificado.Nombre);
+            var modeloActual = await administradorDeModelos.ObtenerModelo(modeloModificado.Nombre);
             if (modeloActual == null)
                 throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
@@ -44,7 +45,7 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             if (modeloModificado.Precio < 0)
                 throw new OperacionInvalidaException("El precio no puede ser negativo.");
 
-            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
+            var reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(modeloActual.Nombre);
             if (modeloModificado.StockInicial < reservasActivas.Count)
                 throw new OperacionInvalidaException("El stock no puede ser menor a la cantidad de reservas activas.");
 
@@ -52,21 +53,23 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
             modeloModificado.Imagen = modeloModificado.Imagen ?? modeloActual.Imagen;
             modeloModificado.disponible = modeloModificado.StockInicial > reservasActivas.Count;
 
-            var modeloActualizado = administradorDeModelos.ModificarModelo(modeloModificado);
-            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloModificado, modeloModificado.Nombre);
+            var modeloActualizado = await administradorDeModelos.ModificarModelo(modeloModificado);
+            await logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloModificado, modeloModificado.Nombre);
             return modeloActualizado;
         }
+        finally { lockModelosYReservas.Release(); }
     }
 
-    public DetalleModelo ConsultarModelo(string nombreModelo)
+    public async Task<DetalleModelo> ConsultarModelo(string nombreModelo)
     {
-        lock (_lock)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            var modelo = await administradorDeModelos.ObtenerModelo(nombreModelo);
             if (modelo == null)
                 throw new Exception("Modelo no encontrado.");
 
-            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+            var reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
             var unidadesReservadas = reservasActivas.Count;
 
             return new DetalleModelo
@@ -76,35 +79,39 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
                 UnidadesDisponibles = Math.Max(0, modelo.StockInicial - unidadesReservadas)
             };
         }
+        finally { lockModelosYReservas.Release(); }
     }
 
-    public Modelo EliminarModelo(Usuario solicitante, string nombreModelo)
+    public async Task<Modelo> EliminarModelo(Usuario solicitante, string nombreModelo)
     {
-        lock (_lock)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            var modelo = administradorDeModelos.ObtenerModelo(nombreModelo);
+            var modelo = await administradorDeModelos.ObtenerModelo(nombreModelo);
             if (modelo == null)
                 throw new ModeloNoEncontradoException("Modelo no encontrado.");
 
             if (modelo.UsuarioQueLoCreo.Nombre != solicitante.Nombre)
                 throw new NoAutorizadoException("Solo el usuario que creó el modelo puede eliminarlo.");
 
-            var reservasActivas = administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
+            var reservasActivas = await administradorDeReservas.ObtenerReservasActivasDeModelo(nombreModelo);
             if (reservasActivas.Count > 0)
                 throw new OperacionInvalidaException("No se puede eliminar un modelo con reservas activas.");
 
-            var modeloEliminado = administradorDeModelos.BorrarModelo(nombreModelo)!;
-            logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);
+            var modeloEliminado = (await administradorDeModelos.BorrarModelo(nombreModelo))!;
+            await logicaHistorial.RegistrarAccion(solicitante, TipoDeAccion.ModeloEliminado, nombreModelo);
             return modeloEliminado;
         }
+        finally { lockModelosYReservas.Release(); }
     }
 
-    public List<Modelo> BuscarModelos(string? texto, decimal? precioMinimo, decimal? precioMaximo,
+    public async Task<List<Modelo>> BuscarModelos(string? texto, decimal? precioMinimo, decimal? precioMaximo,
         DateTime? fechaDeEntregaLimite)
     {
-        lock (_lock)
+        await lockModelosYReservas.WaitAsync();
+        try
         {
-            List<Modelo> modelos = administradorDeModelos.ObtenerTodosLosModelosDisponibles();
+            List<Modelo> modelos = await administradorDeModelos.ObtenerTodosLosModelosDisponibles();
 
             if (!string.IsNullOrWhiteSpace(texto))
                 modelos = administradorDeModelos.ObtenerTodosLosModelosConTexto(texto, modelos);
@@ -118,5 +125,6 @@ public class LogicaModelo(AdministradorDeModelos administradorDeModelos, Adminis
 
             return modelos;
         }
+        finally { lockModelosYReservas.Release(); }
     }
 }

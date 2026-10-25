@@ -34,6 +34,8 @@ class Servidor
         if (!string.IsNullOrWhiteSpace(carpetaComprobantes))
             AccionesMenu.logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
 
+        await AccionesMenu.logicaReserva.ReanudarReservasPendientes();
+
         TcpListener listener = new TcpListener(ipServidor, puertoServidor);
         listener.Start(6);
 
@@ -206,7 +208,7 @@ class Servidor
         Usuario usuario;
         try
         {
-            usuario = AccionesMenu.logicaSesion.ElUsuarioEstaValidado(idSesion);
+            usuario = await AccionesMenu.logicaSesion.ElUsuarioEstaValidadoAsync(idSesion);
         }
         catch (SesionInvalidaException)
         {

@@ -8,14 +8,19 @@ services:
       PuertoServidor: "6669"
       TiempoDeEsperaDeReserva: "5"
       CarpetaComprobantes: "/out/Comprobantes"
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_NAME: "edison"
+      DB_USER: "edison"
+      DB_PASSWORD: "edison"
     ports:
       - "6669:6669"
     volumes:
       - ./data/imagenes:/out/Imagenes
       - ./data/comprobantes:/out/Comprobantes
-    # depends_on:
-    #   mysql:
-    #     condition: service_healthy   # TODO: activar cuando feature/mysql sume el servicio
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   cliente:
     build:
@@ -31,7 +36,23 @@ services:
     stdin_open: true
     tty: true
 
-  # mysql:
-  #   image: mysql:8.0
-  #   TODO: lo completa feature/mysql (tareas 4.1 y 4.8) -
-  #   environment, init.sql montado, healthcheck y volumen de datos.
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "root"
+      MYSQL_DATABASE: "edison"
+      MYSQL_USER: "edison"
+      MYSQL_PASSWORD: "edison"
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./Dominio/Database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql-data:

@@ -6,34 +6,34 @@ namespace Dominio.Servicios;
 
 public class LogicaSesion(AdministradorSesion administradorSesion, LogicaUsuario logicaUsuario, LogicaHistorial logicaHistorial)
 {
-    public Sesion IniciarSesion(Usuario usuario)
+    public async Task<Sesion> IniciarSesion(Usuario usuario)
     {
-        Usuario usuarioValidado = logicaUsuario.ElUsuarioEsValido(usuario);
-        Sesion sesion = administradorSesion.IniciarSesion(usuarioValidado);
+        Usuario usuarioValidado = await logicaUsuario.ElUsuarioEsValido(usuario);
+        Sesion sesion = await administradorSesion.IniciarSesion(usuarioValidado);
         
-        logicaHistorial.RegistrarAccion(usuarioValidado, TipoDeAccion.InicioDeSesion);
+        await logicaHistorial.RegistrarAccion(usuarioValidado, TipoDeAccion.InicioDeSesion);
         return sesion;
     }
 
-    public void CerrarSesion(int id)
+    public async Task CerrarSesion(int id)
     {
-        if (!LaIdEsCorrecta(id))
+        if (!await LaIdEsCorrectaAsync(id))
             throw new SesionInvalidaException("La sesión no existe.");
 
-        Usuario usuario = ElUsuarioEstaValidado(id);
-        administradorSesion.CerrarSesion(id);
+        Usuario usuario = await ElUsuarioEstaValidadoAsync(id);
+        await administradorSesion.CerrarSesion(id);
 
-        logicaHistorial.RegistrarAccion(usuario, TipoDeAccion.CierreDeSesion);
+        await logicaHistorial.RegistrarAccion(usuario, TipoDeAccion.CierreDeSesion);
     }
 
-    public bool LaIdEsCorrecta(int id)
+    public async Task<bool> LaIdEsCorrectaAsync(int id)
     {
-        return administradorSesion.ExisteSesion(id);
+        return await administradorSesion.ExisteSesion(id);
     }
 
-    public Usuario ElUsuarioEstaValidado(int id)
+    public async Task<Usuario> ElUsuarioEstaValidadoAsync(int id)
     {
-        var usuario = administradorSesion.ObtenerUsuario(id);
+        var usuario = await administradorSesion.ObtenerUsuario(id);
         if (usuario == null)
             throw new SesionInvalidaException("La sesión no existe.");
 

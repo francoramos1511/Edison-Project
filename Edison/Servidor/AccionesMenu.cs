@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Common;
 using Dominio.Administradores;
+using Dominio.Database;
 using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
@@ -13,12 +14,13 @@ class AccionesMenu
 {
     private const string CarpetaImagenes = "Imagenes";
 
-    private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios();
-    private static AdministradorSesion administradorSesion = new AdministradorSesion(new SettingsManager());
-    private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario();
-    private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos();
-    private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas();
-    private static readonly object lockModelosYReservas = new();
+    private static FabricaDeConexiones fabricaDeConexiones = new FabricaDeConexiones(new SettingsManager());
+    private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios(fabricaDeConexiones);
+    private static AdministradorSesion administradorSesion = new AdministradorSesion(fabricaDeConexiones);
+    private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario(fabricaDeConexiones);
+    private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos(fabricaDeConexiones);
+    private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas(fabricaDeConexiones);
+    private static readonly SemaphoreSlim lockModelosYReservas = new(1, 1);
     private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
     private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
 
@@ -90,8 +92,8 @@ class AccionesMenu
 
         try
         {
-            usuario = logicaUsuario.CrearCuenta(usuario);
-            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            usuario = await logicaUsuario.CrearCuenta(usuario);
+            Sesion sesion = await logicaSesion.IniciarSesion(usuario);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
         }
         catch (UsuarioExistenteException e)
@@ -120,7 +122,7 @@ class AccionesMenu
                 Nombre = nombreUsuario,
                 Contrasena = contrasena
             };
-            Sesion sesion = logicaSesion.IniciarSesion(usuario);
+            Sesion sesion = await logicaSesion.IniciarSesion(usuario);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, BitConverter.GetBytes(sesion.Id));
         }
         catch (CredencialesInvalidasException e)
@@ -139,7 +141,7 @@ class AccionesMenu
     {
         try
         {
-            logicaSesion.CerrarSesion(idSesion);
+            await logicaSesion.CerrarSesion(idSesion);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (SesionInvalidaException e)
@@ -191,7 +193,7 @@ class AccionesMenu
                 Imagen = imagenGuardada
             };
 
-            logicaModelo.AgregarModelo(usuario, modelo);
+            await logicaModelo.AgregarModelo(usuario, modelo);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
         catch (ModeloExistenteException e)
@@ -227,7 +229,7 @@ class AccionesMenu
         string? imagenAnterior = null;
         try
         {
-            imagenAnterior = logicaModelo.ConsultarModelo(nombre).Modelo.Imagen;
+            imagenAnterior = (await logicaModelo.ConsultarModelo(nombre)).Modelo.Imagen;
         }
         catch (Exception)
         {
@@ -260,7 +262,7 @@ class AccionesMenu
                 Imagen = imagenNueva
             };
 
-            logicaModelo.ModificarModelo(usuario, modeloModificado);
+            await logicaModelo.ModificarModelo(usuario, modeloModificado);
 
             if (reemplazaImagen && imagenAnterior != null && imagenAnterior != imagenNueva)
                 BorrarImagenSiExiste(imagenAnterior);
@@ -299,7 +301,7 @@ class AccionesMenu
 
         try
         {
-            Modelo modeloEliminado = logicaModelo.EliminarModelo(usuario, nombreModelo);
+            Modelo modeloEliminado = await logicaModelo.EliminarModelo(usuario, nombreModelo);
             BorrarImagenSiExiste(modeloEliminado.Imagen);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok);
         }
@@ -332,7 +334,7 @@ class AccionesMenu
         DetalleModelo detalle;
         try
         {
-            detalle = logicaModelo.ConsultarModelo(nombreModelo);
+            detalle = await logicaModelo.ConsultarModelo(nombreModelo);
         }
         catch (Exception e)
         {
@@ -367,7 +369,7 @@ class AccionesMenu
         string? rutaImagen;
         try
         {
-            rutaImagen = logicaModelo.ConsultarModelo(nombreModelo).Modelo.Imagen;
+            rutaImagen = (await logicaModelo.ConsultarModelo(nombreModelo)).Modelo.Imagen;
         }
         catch (Exception e)
         {
@@ -390,7 +392,7 @@ class AccionesMenu
     {
         try
         {
-            List<AccionDeUsuario> acciones = logicaHistorial.ObtenerHistorialDeUsuario(usuario);
+            List<AccionDeUsuario> acciones = await logicaHistorial.ObtenerHistorialDeUsuario(usuario);
 
             string datosTexto = string.Join('\n', acciones.Select(accion => string.Join('偵', new[]
             {
@@ -495,7 +497,7 @@ class AccionesMenu
 
         try
         {
-            Reserva reserva = logicaReserva.SolicitarReserva(usuario, nombreModelo);
+            Reserva reserva = await logicaReserva.SolicitarReserva(usuario, nombreModelo);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (ModeloNoEncontradoException e)
@@ -522,7 +524,7 @@ class AccionesMenu
 
         try
         {
-            Reserva reserva = logicaReserva.CancelarReserva(usuario, idReserva);
+            Reserva reserva = await logicaReserva.CancelarReserva(usuario, idReserva);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (NoAutorizadoException e)
@@ -561,18 +563,18 @@ class AccionesMenu
                     ? fecha
                     : null;
 
-            List<Modelo> modelos = logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
+            List<Modelo> modelos = await logicaModelo.BuscarModelos(texto, precioMinimo, precioMaximo, fechaLimite);
 
-            string modelosString = string.Join("\n ", modelos.Select(m =>
+            string modelosString = string.Join("\n ", await Task.WhenAll(modelos.Select(async m =>
                 $"""
                  {m.Nombre} 
                  {m.Descripcion} 
                  ${m.Precio} 
                  Disponible el: {m.FechaDeEntregaPrometida}
-                 Stock: {m.StockInicial - administradorDeReservas.ObtenerReservasActivasDeModelo(m.Nombre).Count}
+                 Stock: {m.StockInicial - (await administradorDeReservas.ObtenerReservasActivasDeModelo(m.Nombre)).Count}
                  ---
                  """
-            ));
+            )));
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(modelosString));
         }
         catch (Exception e)
@@ -586,7 +588,7 @@ class AccionesMenu
     {
         try
         {
-            List<Reserva> reservas = logicaReserva.ConsultarReservasDeUsuario(usuario);
+            List<Reserva> reservas = await logicaReserva.ConsultarReservasDeUsuario(usuario);
 
             string reservasString = string.Join("\n ", reservas.Select(DescribirReserva));
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(reservasString));
@@ -663,7 +665,7 @@ class AccionesMenu
 
         try
         {
-            Reserva reserva = logicaReserva.RechazarReserva(usuario, idReserva);
+            Reserva reserva = await logicaReserva.RechazarReserva(usuario, idReserva);
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(DescribirReserva(reserva)));
         }
         catch (NoAutorizadoException e)
@@ -684,19 +686,10 @@ class AccionesMenu
     }
 
     private const string CarpetaImagenesDePrueba = "Imagenes de prueba";
-    private static readonly object lockDatosDePrueba = new();
-    private static bool datosDePruebaCargados = false;
 
     public static async Task CargarDatosDePruebaAsync(NetworkDataHelper ndh)
     {
-        bool yaEstabanCargados;
-        lock (lockDatosDePrueba)
-        {
-            yaEstabanCargados = datosDePruebaCargados;
-            datosDePruebaCargados = true;
-        }
-
-        if (yaEstabanCargados)
+        if (await administradorDeUsuarios.ObtenerUsuario("AliceRabbit") != null)
         {
             await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
             return;
@@ -726,10 +719,10 @@ class AccionesMenu
                 Nombre = "admin",
                 Contrasena = "admin"
             };
-            administradorDeUsuarios.AgregarUsuario(usuario);
-            administradorDeUsuarios.AgregarUsuario(usuario2);
-            administradorDeUsuarios.AgregarUsuario(usuario3);
-            administradorDeUsuarios.AgregarUsuario(usuario4);
+            await administradorDeUsuarios.AgregarUsuario(usuario);
+            await administradorDeUsuarios.AgregarUsuario(usuario2);
+            await administradorDeUsuarios.AgregarUsuario(usuario3);
+            await administradorDeUsuarios.AgregarUsuario(usuario4);
 
             Modelo modelo1 = new Modelo
             {
@@ -859,17 +852,17 @@ class AccionesMenu
                 Imagen = CopiarImagenDePrueba("Lamborghini Countach LP5000 QV.jpeg", "Lamborghini Countach LP5000 QV"),
                 disponible = true
             };
-            administradorDeModelos.AgregarModelo(modelo1);
-            administradorDeModelos.AgregarModelo(modelo2);
-            administradorDeModelos.AgregarModelo(modelo3);
-            administradorDeModelos.AgregarModelo(modelo4);
-            administradorDeModelos.AgregarModelo(modelo5);
-            administradorDeModelos.AgregarModelo(modelo6);
-            administradorDeModelos.AgregarModelo(modelo7);
-            administradorDeModelos.AgregarModelo(modelo8);
-            administradorDeModelos.AgregarModelo(modelo9);
-            administradorDeModelos.AgregarModelo(modelo10);
-            administradorDeModelos.AgregarModelo(modelo11);
+            await administradorDeModelos.AgregarModelo(modelo1);
+            await administradorDeModelos.AgregarModelo(modelo2);
+            await administradorDeModelos.AgregarModelo(modelo3);
+            await administradorDeModelos.AgregarModelo(modelo4);
+            await administradorDeModelos.AgregarModelo(modelo5);
+            await administradorDeModelos.AgregarModelo(modelo6);
+            await administradorDeModelos.AgregarModelo(modelo7);
+            await administradorDeModelos.AgregarModelo(modelo8);
+            await administradorDeModelos.AgregarModelo(modelo9);
+            await administradorDeModelos.AgregarModelo(modelo10);
+            await administradorDeModelos.AgregarModelo(modelo11);
 
             Reserva reserva1 = new Reserva
             {
@@ -916,18 +909,21 @@ class AccionesMenu
                 Estado = EstadoReserva.Pendiente
             };
 
-            administradorDeReservas.AgregarReserva(reserva1);
-            administradorDeReservas.AgregarReserva(reserva2);
-            administradorDeReservas.AgregarReserva(reserva3);
-            administradorDeReservas.AgregarReserva(reserva4);
-            administradorDeReservas.AgregarReserva(reserva5);
+            await administradorDeReservas.AgregarReserva(reserva1);
+            await administradorDeReservas.AgregarReserva(reserva2);
+            await administradorDeReservas.AgregarReserva(reserva3);
+            await administradorDeReservas.AgregarReserva(reserva4);
+            await administradorDeReservas.AgregarReserva(reserva5);
 
             logicaReserva.ProcesarEnSegundoPlano(reserva1);
             logicaReserva.ProcesarEnSegundoPlano(reserva5);
 
-            foreach (Modelo modelo in administradorDeModelos.ObtenerTodosLosModelos())
+            foreach (Modelo modelo in await administradorDeModelos.ObtenerTodosLosModelos())
+            {
                 modelo.disponible = modelo.StockInicial >
-                                    administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre).Count;
+                                    (await administradorDeReservas.ObtenerReservasActivasDeModelo(modelo.Nombre)).Count;
+                await administradorDeModelos.ModificarModelo(modelo);
+            }
 
             await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, "datos cargados correctamente."u8.ToArray());
         }

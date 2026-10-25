@@ -1,80 +1,63 @@
-using Common;
 using Dominio.Database;
 using Dominio.Modelos;
 using MySqlConnector;
 
 namespace Dominio.Administradores;
 
-public class AdministradorSesion
+public class AdministradorSesion(FabricaDeConexiones fabrica)
 {
-    private readonly string connectionString;
-    
-    private readonly List<Sesion> _sesiones = new();
-    private readonly object _lock = new();
-    private int _siguienteId = 1;
-
-    public AdministradorSesion(SettingsManager settings)
+    public async Task<Sesion> IniciarSesion(Usuario usuario)
     {
-        MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
+        Sesion? sesionExistente = await UsuarioYaInicioSesion(usuario);
+        if (sesionExistente != null)
+            return sesionExistente;
+
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "INSERT INTO sesiones (nombre_usuario) VALUES (@nombreUsuario)";
+        comando.Parameters.AddWithValue("@nombreUsuario", usuario.Nombre);
+        await comando.ExecuteNonQueryAsync();
+
+        return new Sesion
         {
-            Server = settings.LeerConfig(BaseDeDatosConfig.ClaveHost),
-            Port = uint.Parse(settings.LeerConfig(BaseDeDatosConfig.ClavePuerto)),
-            Database = settings.LeerConfig(BaseDeDatosConfig.ClaveNombre),
-            UserID = settings.LeerConfig(BaseDeDatosConfig.ClaveUsuario),
-            Password = settings.LeerConfig(BaseDeDatosConfig.ClaveContrasena),
+            Id = (int)comando.LastInsertedId,
+            UsuarioQueInicioSesion = usuario
         };
-        connectionString = builder.ConnectionString;
-    }
-    
-    public Sesion IniciarSesion(Usuario usuario)
-    {
-        lock (_lock)
-        {
-            Sesion? sesionExistente = UsuarioYaInicioSesion(usuario);
-            if (sesionExistente != null)
-                return sesionExistente;
-
-            Sesion sesion = new Sesion
-            {
-                Id = _siguienteId++,
-                UsuarioQueInicioSesion = usuario
-            };
-            _sesiones.Add(sesion);
-            return sesion;
-        }
     }
 
-    public void CerrarSesion(int id)
+    public async Task CerrarSesion(int id)
     {
-        lock (_lock)
-        {
-            var sesion = _sesiones.FirstOrDefault(s => s.Id == id);
-            if (sesion != null)
-                _sesiones.Remove(sesion);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "DELETE FROM sesiones WHERE id = @id";
+        comando.Parameters.AddWithValue("@id", id);
+        await comando.ExecuteNonQueryAsync();
     }
 
-    public bool ExisteSesion(int id)
+    public async Task<bool> ExisteSesion(int id)
     {
-        lock (_lock)
-        {
-            return _sesiones.Any(s => s.Id == id);
-        }
+        return await ObtenerUsuario(id) != null;
     }
 
-    public Sesion? UsuarioYaInicioSesion(Usuario usuario)
+    public async Task<Sesion?> UsuarioYaInicioSesion(Usuario usuario)
     {
-        lock (_lock)
-        {
-            return _sesiones.FirstOrDefault(s => s.UsuarioQueInicioSesion == usuario);
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "SELECT id FROM sesiones WHERE nombre_usuario = @nombreUsuario";
+        comando.Parameters.AddWithValue("@nombreUsuario", usuario.Nombre);
+
+        object? id = await comando.ExecuteScalarAsync();
+        return id == null ? null : new Sesion { Id = Convert.ToInt32(id), UsuarioQueInicioSesion = usuario };
     }
 
-    public Usuario? ObtenerUsuario(int id)
+    public async Task<Usuario?> ObtenerUsuario(int id)
     {
-        lock (_lock)
-        {
-            return _sesiones.FirstOrDefault(s => s.Id == id)?.UsuarioQueInicioSesion;
-        }
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "SELECT nombre_usuario FROM sesiones WHERE id = @id";
+        comando.Parameters.AddWithValue("@id", id);
+
+        object? nombre = await comando.ExecuteScalarAsync();
+        return nombre == null ? null : new Usuario { Nombre = (string)nombre };
     }
 }

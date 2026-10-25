@@ -5,7 +5,7 @@ namespace Dominio.Servicios;
 
 public class LogicaHistorial(AdministradorDeAccionesDeUsuario administradorDeAccionesDeUsuario)
 {
-    public AccionDeUsuario RegistrarAccion(Usuario usuario, TipoDeAccion tipo, string? detalle = null)
+    public async Task<AccionDeUsuario> RegistrarAccion(Usuario usuario, TipoDeAccion tipo, string? detalle = null)
     {
         var accion = new AccionDeUsuario
         {
@@ -15,11 +15,11 @@ public class LogicaHistorial(AdministradorDeAccionesDeUsuario administradorDeAcc
             UsuarioQueRealizoAccion = usuario
         };
 
-        return administradorDeAccionesDeUsuario.AgregarAccion(accion);
+        return await administradorDeAccionesDeUsuario.AgregarAccion(accion);
     }
 
-    public List<AccionDeUsuario> ObtenerHistorialDeUsuario(Usuario usuario)
+    public async Task<List<AccionDeUsuario>> ObtenerHistorialDeUsuario(Usuario usuario)
     {
-        return administradorDeAccionesDeUsuario.ObtenerAccionesDeUsuario(usuario.Nombre);
+        return await administradorDeAccionesDeUsuario.ObtenerAccionesDeUsuario(usuario.Nombre);
     }
 }
