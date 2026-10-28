@@ -54,10 +54,62 @@ esa carpeta queda en `/out/Imagenes` dentro del contenedor. `docker-compose.yml`
 Los comprobantes del requerimiento 5 usan el mismo mecanismo: `CarpetaComprobantes=/out/Comprobantes` montada
 en `./data/comprobantes`.
 
-## Qué falta acá (no bloquea a nadie, se completa en orden)
+## Cliente: espera activa al Servidor
 
-- [ ] Sumar el servicio `mysql` al compose + `healthcheck` + `depends_on` (después de que `feature/mysql`
-      tenga el `init.sql` y la cadena de conexión definidos)
-- [ ] Montar `init.sql` como volumen de inicialización de MySQL
-- [x] Confirmar y descomentar la variable/volumen de comprobantes
-- [ ] Probar el circuito completo end-to-end con `docker compose up`
+Que el *contenedor* del Servidor haya arrancado no significa que el `TcpListener` ya esté escuchando
+(`dotnet` todavía tiene que levantar el runtime y correr `Main`). Si el Cliente depende solo de que el
+contenedor arrancó, se conecta antes de tiempo y falla con "No se pudo conectar al servidor" — nos pasó
+al probarlo.
+
+La solución no podía ser un `healthcheck` del Servidor al estilo del de MySQL (ver más abajo), porque un
+`healthcheck` corre para siempre mientras el contenedor esté vivo: abriría una conexión TCP real al puerto
+cada pocos segundos, y nuestro protocolo no distingue eso de un cliente real — el Servidor loguea y numera
+cualquier conexión aceptada ("Se conectó el cliente N, yaay"), así que terminaríamos con clientes fantasma
+sin parar ensuciando la consola (lo probamos y pasó exactamente eso).
+
+Por eso la espera se resolvió en el `ENTRYPOINT` de `Dockerfile.cliente` en lugar del `docker-compose.yml`:
+antes de lanzar `dotnet Cliente.dll`, un loop de shell reintenta conectarse crudo a `$IpServidor:$PuertoServidor`
+(el mismo truco `/dev/tcp` que usa el healthcheck de MySQL) hasta que el puerto responde, y recién ahí arranca
+la app real. Pasa una sola vez al inicio del contenedor, no en bucle eterno, así que no genera conexiones
+fantasma.
+
+## Base de datos (MySQL)
+
+El servicio `mysql` (imagen oficial `mysql:8.4`) corre dentro del mismo `docker-compose.yml`. El Servidor
+se conecta a través de `FabricaDeConexiones` (`Dominio/Database/Conexiones.cs`), que arma el connection
+string leyendo estas claves con el mismo `SettingsManager` (variable de entorno, sin fallback a `App.config`
+porque son nuevas y no existían en la entrega anterior):
+
+| Variable       | Valor en compose |
+|----------------|-------------------|
+| `DB_HOST`      | `mysql` (nombre del servicio, DNS interno) |
+| `DB_PORT`      | `3306` |
+| `DB_NAME`      | `edison` |
+| `DB_USER`      | `edison` |
+| `DB_PASSWORD`  | `edison` |
+
+**Inicialización**: `Dominio/Database/init.sql` se monta en `/docker-entrypoint-initdb.d/init.sql`, la ruta
+que la imagen oficial de MySQL ejecuta automáticamente la primera vez que arranca con el volumen de datos
+vacío. Crea las tablas (`usuarios`, `sesiones`, `modelos`, `reservas`, `acciones_de_usuario`) con sus foreign
+keys; no carga datos de prueba (esos se siguen cargando desde el cliente, opción 99, igual que antes).
+
+**Por qué `depends_on` con `condition: service_healthy`**: el Servidor arranca mucho más rápido que MySQL
+(que tarda unos segundos en inicializar y correr el `init.sql`), así que si el Servidor intentara conectarse
+de entrada fallaría. El `healthcheck` (`mysqladmin ping`) hace que Compose espere a que MySQL esté realmente
+listo antes de levantar el Servidor.
+
+**Persistencia**: los datos quedan en el volumen con nombre `mysql-data`, no en un bind mount — sobreviven a
+`docker compose down` y a reiniciar los contenedores, pero no están pensados para abrirse desde el host (si
+hace falta inspeccionarlos: `docker compose exec mysql mysql -uedison -pedison edison`). Para arrancar de
+cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
+
+## Estado
+
+- [x] Dockerfiles de una sola etapa para Servidor y Cliente, sin multi-stage build
+- [x] `docker-compose.yml` con Servidor, Cliente y MySQL, `healthcheck` y `depends_on`
+- [x] Variables de entorno (requerimiento 2 de la letra), con `App.config` como respaldo
+- [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5)
+- [x] `init.sql` montado como inicialización de MySQL
+- [x] Probado end-to-end con Servidor + Cliente + MySQL juntos: comprobante visible en
+      `./data/comprobantes`, imagen visible en `./data/imagenes`, y los datos en MySQL persistiendo
+      entre reinicios de los contenedores
