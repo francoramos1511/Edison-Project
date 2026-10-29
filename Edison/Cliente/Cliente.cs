@@ -14,22 +14,20 @@ class Cliente
 
     private static readonly SettingsManager settingsManager = new SettingsManager();
 
-    static void Main(string[] args)
+    static async Task Main(string[] args)
     {
         IPAddress ipCliente = IPAddress.Parse(settingsManager.LeerConfig(ClienteConfig.ClaveIpCliente));
         int puertoCliente = int.Parse(settingsManager.LeerConfig(ClienteConfig.ClavePuertoCliente));
 
-        Socket socketCliente = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         IPEndPoint localEndPoint = new IPEndPoint(ipCliente, puertoCliente);
-        socketCliente.Bind(localEndPoint);
+        TcpClient clienteTcp = new TcpClient(localEndPoint);
 
-        IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
+        string ipServidor = settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor);
         int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
 
-        IPEndPoint endPointRemoto = new IPEndPoint(ipServidor, puertoServidor);
         try
         {
-            socketCliente.Connect(endPointRemoto);
+            await clienteTcp.ConnectAsync(ipServidor, puertoServidor);
         }
         catch (Exception e)
         {
@@ -60,7 +58,7 @@ class Cliente
 |_______/ |__/ \_______/|__/  |__/    \_/    \_______/|__/  |__/|__/ \_______/ \______/ 
 ");
 
-        NetworkDataHelper ndh = new NetworkDataHelper(socketCliente);
+        NetworkDataHelper ndh = new NetworkDataHelper(clienteTcp);
 
         bool salir = false;
         while (!salir)
@@ -83,13 +81,13 @@ class Cliente
             Comando comando = (Comando)numeroComando;
             if (comando == Comando.Salir)
             {
-                if (sesionIniciada) AccionesMenuCliente.CerrarSesion(ndh);
+                if (sesionIniciada) await AccionesMenuCliente.CerrarSesionAsync(ndh);
                 break;
             }
 
             if (comando == Comando.CargarDatosDePrueba)
             {
-                salir = !AccionesMenuCliente.CargarDatosDePrueba(ndh);
+                salir = !await AccionesMenuCliente.CargarDatosDePruebaAsync(ndh);
                 continue;
             }
             if (!sesionIniciada)
@@ -97,12 +95,14 @@ class Cliente
                 switch (comando)
                 {
                     case Comando.Registrar:
-                        salir = !AccionesMenuCliente.Registrar(ndh, out bool exitoRegistro);
+                        (bool continuarRegistro, bool exitoRegistro) = await AccionesMenuCliente.RegistrarAsync(ndh);
+                        salir = !continuarRegistro;
                         if (!salir && exitoRegistro)
                             sesionIniciada = true;
                         break;
                     case Comando.IniciarSesion:
-                        salir = !AccionesMenuCliente.IniciarSesion(ndh, out bool exitoLogin);
+                        (bool continuarLogin, bool exitoLogin) = await AccionesMenuCliente.IniciarSesionAsync(ndh);
+                        salir = !continuarLogin;
                         if (!salir && exitoLogin)
                             sesionIniciada = true;
                         break;
@@ -116,37 +116,37 @@ class Cliente
                 switch (comando)
                 {
                     case Comando.AltaDeModelo:
-                        salir = !AccionesMenuCliente.AltaDeModelo(ndh);
+                        salir = !await AccionesMenuCliente.AltaDeModeloAsync(ndh);
                         break;
                     case Comando.ModificarModelo:
-                        salir = !AccionesMenuCliente.ModificarModelo(ndh);
+                        salir = !await AccionesMenuCliente.ModificarModeloAsync(ndh);
                         break;
                     case Comando.BajaDeModelo:
-                        salir = !AccionesMenuCliente.BajaDeModelo(ndh);
+                        salir = !await AccionesMenuCliente.BajaDeModeloAsync(ndh);
                         break;
                     case Comando.GenerarReserva:
-                        salir = !AccionesMenuCliente.GenerarReserva(ndh);
+                        salir = !await AccionesMenuCliente.GenerarReservaAsync(ndh);
                         break;
                     case Comando.CancelarReserva:
-                        salir = !AccionesMenuCliente.CancelarReserva(ndh);
+                        salir = !await AccionesMenuCliente.CancelarReservaAsync(ndh);
                         break;
                     case Comando.VerReservas:
-                        salir = !AccionesMenuCliente.VerReservas(ndh);
+                        salir = !await AccionesMenuCliente.VerReservasAsync(ndh);
                         break;
                     case Comando.BuscarVehiculo:
-                        salir = !AccionesMenuCliente.BuscarVehiculo(ndh);
+                        salir = !await AccionesMenuCliente.BuscarVehiculoAsync(ndh);
                         break;
                     case Comando.Historial:
-                        salir = !AccionesMenuCliente.Historial(ndh);
+                        salir = !await AccionesMenuCliente.HistorialAsync(ndh);
                         break;
                     case Comando.ConsultarVehiculo:
-                        salir = !AccionesMenuCliente.ConsultarVehiculo(ndh);
+                        salir = !await AccionesMenuCliente.ConsultarVehiculoAsync(ndh);
                         break;
                     case Comando.CerrarSesion:
-                        salir = !AccionesMenuCliente.CerrarSesion(ndh);
+                        salir = !await AccionesMenuCliente.CerrarSesionAsync(ndh);
                         break;
                     case Comando.RechazarReserva:
-                        salir = !AccionesMenuCliente.RechazarReserva(ndh);
+                        salir = !await AccionesMenuCliente.RechazarReservaAsync(ndh);
                         break;
                     default:
                         Console.WriteLine("Opción inválida");

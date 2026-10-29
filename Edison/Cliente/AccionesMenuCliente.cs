@@ -7,15 +7,14 @@ namespace Cliente;
 
 class AccionesMenuCliente
 {
-    internal static bool Registrar(NetworkDataHelper ndh, out bool exito)
+    internal static async Task<(bool continuar, bool exito)> RegistrarAsync(NetworkDataHelper ndh)
     {
-        exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
         if (string.IsNullOrWhiteSpace(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
-            return true;
+            return (true, false);
         }
 
         Console.Write("Escriba la contraseña: ");
@@ -23,7 +22,7 @@ class AccionesMenuCliente
         if (string.IsNullOrEmpty(contrasena))
         {
             Console.WriteLine("La contraseña de usuario no puede estar vacia.");
-            return true;
+            return (true, false);
         }
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
@@ -31,10 +30,10 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.Registrar, datosComando);
+            await ndh.EnviarComandoAsync(Comando.Registrar, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
-            exito = codigo == CodigoResultado.Ok;
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
+            bool exito = codigo == CodigoResultado.Ok;
 
             if (exito)
             {
@@ -51,24 +50,23 @@ class AccionesMenuCliente
                 Console.WriteLine("No se pudo completar el registro. Por favor intenta de nuevo.");
             }
 
-            return true;
+            return (true, exito);
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
-            return false;
+            return (false, false);
         }
     }
 
-    internal static bool IniciarSesion(NetworkDataHelper ndh, out bool exito)
+    internal static async Task<(bool continuar, bool exito)> IniciarSesionAsync(NetworkDataHelper ndh)
     {
-        exito = false;
         Console.Write("Escriba el nombre de usuario: ");
         string? nombreUsuario = Console.ReadLine();
         if (string.IsNullOrWhiteSpace(nombreUsuario))
         {
             Console.WriteLine("El nombre de usuario no puede estar vacio.");
-            return true;
+            return (true, false);
         }
 
         Console.Write("Escriba la contraseña: ");
@@ -76,7 +74,7 @@ class AccionesMenuCliente
         if (string.IsNullOrEmpty(contrasena))
         {
             Console.WriteLine("La contraseña de usuario no puede estar vacia.");
-            return true;
+            return (true, false);
         }
 
         string usuarioYContrasena = nombreUsuario + "偵" + contrasena;
@@ -84,10 +82,10 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.IniciarSesion, datosComando);
+            await ndh.EnviarComandoAsync(Comando.IniciarSesion, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
-            exito = codigo == CodigoResultado.Ok;
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
+            bool exito = codigo == CodigoResultado.Ok;
 
             if (exito)
             {
@@ -103,12 +101,12 @@ class AccionesMenuCliente
                 Console.WriteLine("Ocurrió un error inesperado. Por favor intenta de nuevo.");
             }
 
-            return true;
+            return (true, exito);
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
-            return false;
+            return (false, false);
         }
     }
 
@@ -121,18 +119,18 @@ class AccionesMenuCliente
         return datosCompletos;
     }
 
-    internal static bool CerrarSesion(NetworkDataHelper ndh)
+    internal static async Task<bool> CerrarSesionAsync(NetworkDataHelper ndh)
     {
         bool conectado = true;
         if (Cliente.sessionId.HasValue)
         {
             try
             {
-                ndh.EnviarComando(Comando.CerrarSesion, ConstruirDatosAutenticados(Array.Empty<byte>()));
-                ndh.RecibirRespuesta();
+                await ndh.EnviarComandoAsync(Comando.CerrarSesion, ConstruirDatosAutenticados(Array.Empty<byte>()));
+                await ndh.RecibirRespuestaAsync();
                 Console.WriteLine("Sesión cerrada correctamente.");
             }
-            catch (SocketException)
+            catch (Exception e) when (e is SocketException or IOException)
             {
                 Console.WriteLine("Conexión interrumpida");
                 conectado = false;
@@ -144,7 +142,7 @@ class AccionesMenuCliente
         return conectado;
     }
 
-    internal static bool ModificarModelo(NetworkDataHelper ndh)
+    internal static async Task<bool> ModificarModeloAsync(NetworkDataHelper ndh)
     {
         Console.Write("Nombre del modelo a modificar: ");
         string? nombre = Console.ReadLine();
@@ -203,12 +201,12 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.ModificarModelo, datosComando);
+            await ndh.EnviarComandoAsync(Comando.ModificarModelo, datosComando);
 
             if (rutaImagen != null)
-                EnviarArchivoAdjunto(ndh, rutaImagen);
+                await EnviarArchivoAdjuntoAsync(ndh, rutaImagen);
 
-            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] _) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -221,7 +219,7 @@ class AccionesMenuCliente
                     Console.WriteLine("Solo el usuario que creó el modelo puede modificarlo.");
                     break;
                 case CodigoResultado.OperacionInvalida:
-                    Console.WriteLine("No se pudo modificar el modelo (stock o disponibilidad inválidos).");
+                    Console.WriteLine("No se pudo modificar el modelo: el stock no puede ser menor a la cantidad de reservas activas.");
                     break;
                 case CodigoResultado.SesionInvalida:
                     Console.WriteLine("La sesión expiró. Volvé a iniciar sesión.");
@@ -235,14 +233,14 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static bool BajaDeModelo(NetworkDataHelper ndh)
+    internal static async Task<bool> BajaDeModeloAsync(NetworkDataHelper ndh)
     {
         Console.Write("Nombre del modelo a dar de baja: ");
         string? nombre = Console.ReadLine();
@@ -256,9 +254,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.BajaDeModelo, datosComando);
+            await ndh.EnviarComandoAsync(Comando.BajaDeModelo, datosComando);
 
-            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] _) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -285,14 +283,14 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static void EnviarArchivoAdjunto(NetworkDataHelper ndh, string rutaArchivo)
+    internal static async Task EnviarArchivoAdjuntoAsync(NetworkDataHelper ndh, string rutaArchivo)
     {
         FileInfo info = new FileInfo(rutaArchivo);
         string nombreArchivo = info.Name;
@@ -301,8 +299,8 @@ class AccionesMenuCliente
         int largoMensaje = bufferMensaje.Length;
         byte[] bufferLargoMensaje = BitConverter.GetBytes(largoMensaje);
 
-        ndh.EnviarMensaje(bufferLargoMensaje);
-        ndh.EnviarMensaje(bufferMensaje);
+        await ndh.EnviarMensajeAsync(bufferLargoMensaje);
+        await ndh.EnviarMensajeAsync(bufferMensaje);
 
         long largoArchivo = info.Length;
         byte[] bufferLargoArchivo = BitConverter.GetBytes(largoArchivo);
@@ -310,7 +308,7 @@ class AccionesMenuCliente
         long desplazamiento = 0;
         long parteActual = 1;
 
-        ndh.EnviarMensaje(bufferLargoArchivo);
+        await ndh.EnviarMensajeAsync(bufferLargoArchivo);
 
         using (FileStreamHelper fsh = new FileStreamHelper(rutaArchivo, FileMode.Open, FileAccess.Read))
         {
@@ -320,8 +318,8 @@ class AccionesMenuCliente
                     ? (int)(largoArchivo - desplazamiento)
                     : Protocolo.MaxLargoParteArchivo;
                 Console.WriteLine($"Enviando segmento #{parteActual}/{numPartes} de largo {largoParte}");
-                byte[] buffer = fsh.Leer(largoParte);
-                ndh.EnviarMensaje(buffer);
+                byte[] buffer = await fsh.LeerAsync(largoParte);
+                await ndh.EnviarMensajeAsync(buffer);
 
                 desplazamiento += largoParte;
                 parteActual++;
@@ -329,7 +327,7 @@ class AccionesMenuCliente
         }
     }
 
-    internal static bool AltaDeModelo(NetworkDataHelper ndh)
+    internal static async Task<bool> AltaDeModeloAsync(NetworkDataHelper ndh)
     {
         Console.Write("Nombre del modelo: ");
         string? nombre = Console.ReadLine();
@@ -388,12 +386,12 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.AltaDeModelo, datosComando);
+            await ndh.EnviarComandoAsync(Comando.AltaDeModelo, datosComando);
 
             if (rutaImagen != null)
-                EnviarArchivoAdjunto(ndh, rutaImagen);
+                await EnviarArchivoAdjuntoAsync(ndh, rutaImagen);
 
-            (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] _) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -417,14 +415,14 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static bool GenerarReserva(NetworkDataHelper ndh)
+    internal static async Task<bool> GenerarReservaAsync(NetworkDataHelper ndh)
     {
         Console.Write("Nombre del modelo a reservar: ");
         string nombreModelo = (Console.ReadLine() ?? "").Trim();
@@ -433,9 +431,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.GenerarReserva, datosComando);
+            await ndh.EnviarComandoAsync(Comando.GenerarReserva, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -457,14 +455,14 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static bool CancelarReserva(NetworkDataHelper ndh)
+    internal static async Task<bool> CancelarReservaAsync(NetworkDataHelper ndh)
     {
         Console.Write("Id de la reserva a cancelar: ");
         string idReserva = (Console.ReadLine() ?? "").Trim();
@@ -473,9 +471,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.CancelarReserva, datosComando);
+            await ndh.EnviarComandoAsync(Comando.CancelarReserva, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -501,14 +499,14 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static bool BuscarVehiculo(NetworkDataHelper ndh)
+    internal static async Task<bool> BuscarVehiculoAsync(NetworkDataHelper ndh)
     {
         Console.WriteLine("Filtros de búsqueda (se combinan entre sí, enter para omitir cada uno):");
         Console.Write("Texto en el nombre o la descripción: ");
@@ -529,9 +527,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.BuscarVehiculo, datosComando);
+            await ndh.EnviarComandoAsync(Comando.BuscarVehiculo, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -552,22 +550,22 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    public static bool VerReservas(NetworkDataHelper ndh)
+    public static async Task<bool> VerReservasAsync(NetworkDataHelper ndh)
     {
         byte[] datosComando = ConstruirDatosAutenticados(new byte[0]);
 
         try
         {
-            ndh.EnviarComando(Comando.VerReservas, datosComando);
+            await ndh.EnviarComandoAsync(Comando.VerReservas, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -588,7 +586,7 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
@@ -628,7 +626,7 @@ class AccionesMenuCliente
     }
 
 
-    internal static bool ConsultarVehiculo(NetworkDataHelper ndh)
+    internal static async Task<bool> ConsultarVehiculoAsync(NetworkDataHelper ndh)
     {
         Console.Write("Nombre del modelo a consultar: ");
         string? nombre = Console.ReadLine();
@@ -642,9 +640,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.ConsultarVehiculo, datosComando);
+            await ndh.EnviarComandoAsync(Comando.ConsultarVehiculo, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -674,7 +672,7 @@ class AccionesMenuCliente
                         Console.Write("¿Desea descargar la imagen? (s/n): ");
                         string respuesta = (Console.ReadLine() ?? "").Trim();
                         if (respuesta.Equals("s", StringComparison.OrdinalIgnoreCase))
-                            DescargarImagen(ndh, nombreModelo);
+                            await DescargarImagenAsync(ndh, nombreModelo);
                     }
 
                     break;
@@ -693,25 +691,25 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    private static void DescargarImagen(NetworkDataHelper ndh, string nombreModelo)
+    private static async Task DescargarImagenAsync(NetworkDataHelper ndh, string nombreModelo)
     {
         byte[] datosComando = ConstruirDatosAutenticados(Encoding.UTF8.GetBytes(nombreModelo));
-        ndh.EnviarComando(Comando.DescargarImagen, datosComando);
+        await ndh.EnviarComandoAsync(Comando.DescargarImagen, datosComando);
 
-        (CodigoResultado codigo, byte[] _) = ndh.RecibirRespuesta();
+        (CodigoResultado codigo, byte[] _) = await ndh.RecibirRespuestaAsync();
         switch (codigo)
         {
             case CodigoResultado.Ok:
                 Directory.CreateDirectory(Cliente.CarpetaImagenesDescargadas);
                 string nombreSeguro = string.Concat(nombreModelo.Split(Path.GetInvalidFileNameChars()));
-                string rutaImagen = RecibirArchivo(ndh,
+                string rutaImagen = await RecibirArchivoAsync(ndh,
                     Path.Combine(Cliente.CarpetaImagenesDescargadas, nombreSeguro));
                 Console.WriteLine($"Imagen descargada en: {Path.GetFullPath(rutaImagen)}");
                 break;
@@ -732,15 +730,15 @@ class AccionesMenuCliente
         }
     }
 
-    internal static bool Historial(NetworkDataHelper ndh)
+    internal static async Task<bool> HistorialAsync(NetworkDataHelper ndh)
     {
         byte[] datosComando = ConstruirDatosAutenticados(Array.Empty<byte>());
 
         try
         {
-            ndh.EnviarComando(Comando.Historial, datosComando);
+            await ndh.EnviarComandoAsync(Comando.Historial, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -776,18 +774,18 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    internal static string RecibirArchivo(NetworkDataHelper ndh, string? nuevoNombreParaArchivo)
+    internal static async Task<string> RecibirArchivoAsync(NetworkDataHelper ndh, string? nuevoNombreParaArchivo)
     {
-        byte[] bufferLargoNombreArchivo = ndh.RecibirMensaje(sizeof(int));
+        byte[] bufferLargoNombreArchivo = await ndh.RecibirMensajeAsync(sizeof(int));
         int largoNombreArchivo = BitConverter.ToInt32(bufferLargoNombreArchivo);
-        byte[] datosNombreArchivo = ndh.RecibirMensaje(largoNombreArchivo);
+        byte[] datosNombreArchivo = await ndh.RecibirMensajeAsync(largoNombreArchivo);
 
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
         string extensionArchivo = nombreArchivo.Split(".")[nombreArchivo.Split(".").Length - 1];
@@ -795,7 +793,7 @@ class AccionesMenuCliente
             ? nuevoNombreParaArchivo + "." + extensionArchivo
             : nombreArchivo;
 
-        byte[] bufferLargoArchivo = ndh.RecibirMensaje(Protocolo.LargoDeLargoArchivo);
+        byte[] bufferLargoArchivo = await ndh.RecibirMensajeAsync(Protocolo.LargoDeLargoArchivo);
         long largoArchivo = BitConverter.ToInt64(bufferLargoArchivo);
 
         long desplazamiento = 0;
@@ -814,8 +812,8 @@ class AccionesMenuCliente
                     Console.WriteLine(
                         $"Recibiendo segmento #{parteActual}/{numPartes} de largo {largoParte}");
 
-                    byte[] buffer = ndh.RecibirMensaje(largoParte);
-                    fsh.Escribir(buffer);
+                    byte[] buffer = await ndh.RecibirMensajeAsync(largoParte);
+                    await fsh.EscribirAsync(buffer);
 
                     desplazamiento += largoParte;
                     parteActual++;
@@ -833,7 +831,7 @@ class AccionesMenuCliente
         }
     }
 
-    public static bool RechazarReserva(NetworkDataHelper ndh)
+    public static async Task<bool> RechazarReservaAsync(NetworkDataHelper ndh)
     {
         Console.Write("Id de la reserva a rechazar: ");
         string idReserva = (Console.ReadLine() ?? "").Trim();
@@ -842,9 +840,9 @@ class AccionesMenuCliente
 
         try
         {
-            ndh.EnviarComando(Comando.RechazarReserva, datosComando);
+            await ndh.EnviarComandoAsync(Comando.RechazarReserva, datosComando);
 
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
             switch (codigo)
             {
                 case CodigoResultado.Ok:
@@ -870,19 +868,19 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;
         }
     }
 
-    public static bool CargarDatosDePrueba(NetworkDataHelper ndh)
+    public static async Task<bool> CargarDatosDePruebaAsync(NetworkDataHelper ndh)
     {
         try
         {
-            ndh.EnviarComando(Comando.CargarDatosDePrueba, Array.Empty<byte>());
-            (CodigoResultado codigo, byte[] datosRespuesta) = ndh.RecibirRespuesta();
+            await ndh.EnviarComandoAsync(Comando.CargarDatosDePrueba, Array.Empty<byte>());
+            (CodigoResultado codigo, byte[] datosRespuesta) = await ndh.RecibirRespuestaAsync();
 
             if (codigo == CodigoResultado.Ok)
             {
@@ -899,7 +897,7 @@ class AccionesMenuCliente
 
             return true;
         }
-        catch (SocketException)
+        catch (Exception e) when (e is SocketException or IOException)
         {
             Console.WriteLine("Conexión interrumpida");
             return false;

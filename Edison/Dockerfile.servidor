@@ -1,0 +1,22 @@
+# Edison - Servidor
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY Dominio/Dominio.csproj Dominio/
+COPY Servidor/Servidor.csproj Servidor/
+RUN dotnet restore Servidor/Servidor.csproj
+
+COPY Common/ Common/
+COPY Dominio/ Dominio/
+COPY Servidor/ Servidor/
+RUN dotnet build Servidor/Servidor.csproj -c Release -o /out
+
+WORKDIR /out
+EXPOSE 6669
+ENTRYPOINT ["dotnet", "Servidor.dll"]
+
+ENV IpServidor=0.0.0.0
+ENV PuertoServidor=6669
+ENV TiempoDeEsperaDeReserva=5
+ENV CarpetaComprobantes=Comprobantes

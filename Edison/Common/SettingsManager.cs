@@ -10,7 +10,7 @@ public class SettingsManager
         try
         {
             NameValueCollection appSettings = ConfigurationManager.AppSettings;
-            return appSettings[clave] ?? string.Empty;
+            return Environment.GetEnvironmentVariable(clave) ?? appSettings[clave] ?? string.Empty;
         }
         catch (Exception e)
         {
