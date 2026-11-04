@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Common;
 using Dominio.Administradores;
+using Dominio.Database;
 using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
@@ -12,6 +13,24 @@ namespace Servidor;
 class Servidor
 {
     private static readonly SettingsManager settingsManager = new SettingsManager();
+    private static readonly FabricaDeConexiones fabricaDeConexiones = new FabricaDeConexiones(settingsManager);
+    private static readonly AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios(fabricaDeConexiones);
+    private static readonly AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos(fabricaDeConexiones);
+    private static readonly AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas(fabricaDeConexiones);
+    private static readonly SemaphoreSlim lockModelosYReservas = new(1, 1);
+    private static readonly LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
+    private static readonly LogicaHistorial logicaHistorial =
+        new LogicaHistorial(new AdministradorDeAccionesDeUsuario(fabricaDeConexiones));
+    private static readonly LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos,
+        administradorDeReservas, logicaHistorial, lockModelosYReservas);
+    private static readonly LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas,
+        administradorDeModelos, logicaHistorial, lockModelosYReservas);
+    private static readonly LogicaSesion logicaSesion =
+        new LogicaSesion(new AdministradorSesion(fabricaDeConexiones), logicaUsuario, logicaHistorial);
+    private static readonly AccionesMenu accionesMenu = new AccionesMenu(administradorDeUsuarios,
+        administradorDeModelos, administradorDeReservas, logicaUsuario, logicaHistorial, logicaModelo,
+        logicaReserva, logicaSesion);
+
     private static readonly object lockHilosClientes = new object();
     private static readonly object lockClientesActivos = new object();
     private static readonly List<NetworkDataHelper> clientesActivos = new List<NetworkDataHelper>();
@@ -28,13 +47,13 @@ class Servidor
         int tiempoDeEsperaDeReserva =
             int.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveTiempoDeEsperaDeReserva));
 
-        AccionesMenu.logicaReserva.ConfigurarTiempoDeEspera(tiempoDeEsperaDeReserva);
+        logicaReserva.ConfigurarTiempoDeEspera(tiempoDeEsperaDeReserva);
 
         string carpetaComprobantes = settingsManager.LeerConfig(ServidorConfig.ClaveCarpetaComprobantes);
         if (!string.IsNullOrWhiteSpace(carpetaComprobantes))
-            AccionesMenu.logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
+            logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
 
-        await AccionesMenu.logicaReserva.ReanudarReservasPendientes();
+        await logicaReserva.ReanudarReservasPendientes();
 
         TcpListener listener = new TcpListener(ipServidor, puertoServidor);
         listener.Start(6);
@@ -151,13 +170,13 @@ class Servidor
                 switch (comando)
                 {
                     case Comando.Registrar:
-                        await AccionesMenu.RegistrarAsync(ndh, datosComando);
+                        await accionesMenu.RegistrarAsync(ndh, datosComando);
                         break;
                     case Comando.IniciarSesion:
-                        await AccionesMenu.IniciarSesionAsync(ndh, datosComando);
+                        await accionesMenu.IniciarSesionAsync(ndh, datosComando);
                         break;
                     case Comando.CargarDatosDePrueba:
-                        await AccionesMenu.CargarDatosDePruebaAsync(ndh);
+                        await accionesMenu.CargarDatosDePruebaAsync(ndh);
                         break;
                     default:
                         await DespacharComandoAutenticadoAsync(ndh, comando, datosComando);
@@ -208,7 +227,7 @@ class Servidor
         Usuario usuario;
         try
         {
-            usuario = await AccionesMenu.logicaSesion.ElUsuarioEstaValidadoAsync(idSesion);
+            usuario = await logicaSesion.ElUsuarioEstaValidadoAsync(idSesion);
         }
         catch (SesionInvalidaException)
         {
@@ -219,40 +238,40 @@ class Servidor
         switch (comando)
         {
             case Comando.CerrarSesion:
-                await AccionesMenu.CerrarSesionAsync(ndh, idSesion);
+                await accionesMenu.CerrarSesionAsync(ndh, idSesion);
                 break;
             case Comando.AltaDeModelo:
-                await AccionesMenu.AltaDeModeloAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.AltaDeModeloAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.ModificarModelo:
-                await AccionesMenu.ModificarModeloAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.ModificarModeloAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.BajaDeModelo:
-                await AccionesMenu.BajaDeModeloAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.BajaDeModeloAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.GenerarReserva:
-                await AccionesMenu.GenerarReservaAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.GenerarReservaAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.CancelarReserva:
-                await AccionesMenu.CancelarReservaAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.CancelarReservaAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.RechazarReserva:
-                await AccionesMenu.RechazarReservaAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.RechazarReservaAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.VerReservas:
-                await AccionesMenu.VerReservasAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.VerReservasAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.BuscarVehiculo:
-                await AccionesMenu.BuscarVehiculoAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.BuscarVehiculoAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.ConsultarVehiculo:
-                await AccionesMenu.ConsultarVehiculoAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.ConsultarVehiculoAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.DescargarImagen:
-                await AccionesMenu.DescargarImagenAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.DescargarImagenAsync(ndh, usuario, datosSinSesion);
                 break;
             case Comando.Historial:
-                await AccionesMenu.HistorialAsync(ndh, usuario, datosSinSesion);
+                await accionesMenu.HistorialAsync(ndh, usuario, datosSinSesion);
                 break;
             default:
                 await ndh.EnviarRespuestaAsync(CodigoResultado.OperacionInvalida);
