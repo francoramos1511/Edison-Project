@@ -7,15 +7,19 @@ public class FabricaDeConexiones
 {
     private readonly string connectionString;
 
-    public FabricaDeConexiones(SettingsManager settings)
+    public FabricaDeConexiones(SettingsManager settings) : this(settings.LeerConfig)
+    {
+    }
+
+    public FabricaDeConexiones(Func<string, string> leerConfig)
     {
         MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
         {
-            Server = settings.LeerConfig(BaseDeDatosConfig.ClaveHost),
-            Port = uint.Parse(settings.LeerConfig(BaseDeDatosConfig.ClavePuerto)),
-            Database = settings.LeerConfig(BaseDeDatosConfig.ClaveNombre),
-            UserID = settings.LeerConfig(BaseDeDatosConfig.ClaveUsuario),
-            Password = settings.LeerConfig(BaseDeDatosConfig.ClaveContrasena),
+            Server = leerConfig(BaseDeDatosConfig.ClaveHost),
+            Port = uint.Parse(leerConfig(BaseDeDatosConfig.ClavePuerto)),
+            Database = leerConfig(BaseDeDatosConfig.ClaveNombre),
+            UserID = leerConfig(BaseDeDatosConfig.ClaveUsuario),
+            Password = leerConfig(BaseDeDatosConfig.ClaveContrasena),
         };
         connectionString = builder.ConnectionString;
     }
