@@ -29,3 +29,12 @@ message EstadisticasGeneralesResponse {
   double facturacion_general = 2;
   repeated EstadisticaModeloResponse ranking_modelos = 3;
 }
+
+service EstadisticasGrpc {
+  // CA1: manda el estado actual del modelo y despues una actualizacion por cada cambio, sin que
+  // el cliente tenga que volver a pedir nada (streaming del lado del servidor).
+  rpc ObtenerEstadisticasModelo(ModeloRequest) returns (stream EstadisticaModeloResponse);
+
+  // CA2: estadisticas generales del negocio, con filtros opcionales.
+  rpc ObtenerEstadisticasGenerales(FiltroGeneralesRequest) returns (EstadisticasGeneralesResponse);
+}
