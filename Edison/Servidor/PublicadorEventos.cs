@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Common.Eventos;
+using Mensajeria;
 using RabbitMQ.Client;
 
 namespace Servidor;

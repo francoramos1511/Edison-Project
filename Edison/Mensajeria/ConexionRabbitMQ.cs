@@ -1,9 +1,8 @@
-using Mensajeria;
 using RabbitMQ.Client;
 
-namespace Servidor;
+namespace Mensajeria;
 
-public class ConexionRabbitMQ(IConfiguration configuracion) : IAsyncDisposable
+public class ConexionRabbitMQ(IConfiguration configuracion, string nombreCliente) : IAsyncDisposable
 {
     public const string ClaveHost = "RABBITMQ_HOST";
     public const string ClavePuerto = "RABBITMQ_PORT";
@@ -27,7 +26,7 @@ public class ConexionRabbitMQ(IConfiguration configuracion) : IAsyncDisposable
                 Port = int.Parse(configuracion.LeerObligatoria(ClavePuerto)),
                 UserName = configuracion.LeerObligatoria(ClaveUsuario),
                 Password = configuracion.LeerObligatoria(ClaveContrasena),
-                ClientProvidedName = "edison-servidor"
+                ClientProvidedName = nombreCliente
             };
 
             conexion = await factory.CreateConnectionAsync();
