@@ -5,6 +5,54 @@ namespace ServidorEstadisticas;
 
 public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
 {
+    public async Task RegistrarReservaConfirmadaAsync(Guid eventoId, string modelo)
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlTransaction transaccion = await conexion.BeginTransactionAsync();
+
+        if (!await EsEventoNuevoAsync(conexion, transaccion, eventoId, "reserva.confirmada"))
+        {
+            await transaccion.CommitAsync();
+            return;
+        }
+
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.Transaction = transaccion;
+        comando.CommandText =
+            "INSERT INTO estadisticas_modelo (modelo, cantidad_reservas_confirmadas) " +
+            "VALUES (@modelo, 1) " +
+            "ON DUPLICATE KEY UPDATE cantidad_reservas_confirmadas = cantidad_reservas_confirmadas + 1";
+        comando.Parameters.AddWithValue("@modelo", modelo);
+        await comando.ExecuteNonQueryAsync();
+
+        await transaccion.CommitAsync();
+    }
+
+    public async Task RegistrarVentaAsync(Guid eventoId, string modelo, decimal importe)
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlTransaction transaccion = await conexion.BeginTransactionAsync();
+
+        if (!await EsEventoNuevoAsync(conexion, transaccion, eventoId, "venta.registrada"))
+        {
+            await transaccion.CommitAsync();
+            return;
+        }
+
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.Transaction = transaccion;
+        comando.CommandText =
+            "INSERT INTO estadisticas_modelo (modelo, cantidad_ventas_acreditadas, total_facturado) " +
+            "VALUES (@modelo, 1, @importe) " +
+            "ON DUPLICATE KEY UPDATE cantidad_ventas_acreditadas = cantidad_ventas_acreditadas + 1, " +
+            "total_facturado = total_facturado + @importe";
+        comando.Parameters.AddWithValue("@modelo", modelo);
+        comando.Parameters.AddWithValue("@importe", importe);
+        await comando.ExecuteNonQueryAsync();
+
+        await transaccion.CommitAsync();
+    }
+
     // Intenta registrar el evento como procesado. Devuelve false si ya estaba (evento duplicado,
     // por ejemplo si RabbitMQ lo reentregó), en cuyo caso no hay que aplicar su efecto de nuevo.
     private static async Task<bool> EsEventoNuevoAsync(
