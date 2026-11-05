@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cliente", "Cliente\Cliente.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "Common\Common.csproj", "{3E0F4688-2C36-40BA-A3D4-86B77391FB05}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mensajeria", "Mensajeria\Mensajeria.csproj", "{2A511061-A848-4D68-96B9-7DF08851F491}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{3E0F4688-2C36-40BA-A3D4-86B77391FB05}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3E0F4688-2C36-40BA-A3D4-86B77391FB05}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3E0F4688-2C36-40BA-A3D4-86B77391FB05}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2A511061-A848-4D68-96B9-7DF08851F491}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2A511061-A848-4D68-96B9-7DF08851F491}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2A511061-A848-4D68-96B9-7DF08851F491}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2A511061-A848-4D68-96B9-7DF08851F491}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
