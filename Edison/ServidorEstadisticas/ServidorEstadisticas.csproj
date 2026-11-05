@@ -13,4 +13,8 @@
       <ProjectReference Include="..\Dominio\Dominio.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
+    </ItemGroup>
+
 </Project>
