@@ -29,10 +29,13 @@ CREATE TABLE IF NOT EXISTS reservas (
     id INT NOT NULL AUTO_INCREMENT,
     nombre_usuario VARCHAR(100) NOT NULL,
     nombre_modelo VARCHAR(255) NOT NULL,
+    precio_reservado DECIMAL(18, 2) NOT NULL,
     fecha_creacion DATETIME NOT NULL,
     fecha_ultima_actualizacion DATETIME NOT NULL,
     estado VARCHAR(20) NOT NULL,
+    id_pago INT NULL,
     PRIMARY KEY (id),
+    UNIQUE KEY uq_reservas_id_pago (id_pago),
     FOREIGN KEY (nombre_usuario) REFERENCES usuarios (nombre),
     FOREIGN KEY (nombre_modelo) REFERENCES modelos (nombre) ON DELETE CASCADE
 );

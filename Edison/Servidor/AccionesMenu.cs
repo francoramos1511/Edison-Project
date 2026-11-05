@@ -647,6 +647,7 @@ public class AccionesMenu
         return $"""
                 Reserva #{reserva.Id}
                 Modelo: {reserva.ModeloReservado.Nombre}
+                Precio: ${reserva.PrecioReservado}
                 Estado: {reserva.Estado}
                 Fecha de creación: {reserva.FechaCreacion}
                 Última actualización: {reserva.FechaUltimaActualizacion}
@@ -868,7 +869,8 @@ public class AccionesMenu
             Reserva reserva1 = new Reserva
             {
                 UsuarioQueReservo = usuario2, 
-                ModeloReservado = modelo1,  
+                ModeloReservado = modelo1,
+                PrecioReservado = modelo1.Precio,
                 FechaCreacion = new DateTime(2026, 9, 15, 10, 30, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 15, 10, 30, 0),
                 Estado = EstadoReserva.Pendiente
@@ -877,7 +879,8 @@ public class AccionesMenu
             Reserva reserva2 = new Reserva
             {
                 UsuarioQueReservo = usuario3,
-                ModeloReservado = modelo2,  
+                ModeloReservado = modelo2,
+                PrecioReservado = modelo2.Precio,
                 FechaCreacion = new DateTime(2026, 9, 14, 14, 15, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 16, 9, 20, 0),
                 Estado = EstadoReserva.Confirmada
@@ -886,7 +889,8 @@ public class AccionesMenu
             Reserva reserva3 = new Reserva
             {
                 UsuarioQueReservo = usuario, 
-                ModeloReservado = modelo5,   
+                ModeloReservado = modelo5,
+                PrecioReservado = modelo5.Precio,
                 FechaCreacion = new DateTime(2026, 9, 10, 16, 45, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 12, 11, 10, 0),
                 Estado = EstadoReserva.Rechazada
@@ -895,7 +899,8 @@ public class AccionesMenu
             Reserva reserva4 = new Reserva
             {
                 UsuarioQueReservo = usuario2,
-                ModeloReservado = modelo3,  
+                ModeloReservado = modelo3,
+                PrecioReservado = modelo3.Precio,
                 FechaCreacion = new DateTime(2026, 9, 8, 12, 0, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 9, 18, 30, 0),
                 Estado = EstadoReserva.Cancelada
@@ -905,6 +910,7 @@ public class AccionesMenu
             {
                 UsuarioQueReservo = usuario3,
                 ModeloReservado = modelo11,
+                PrecioReservado = modelo11.Precio,
                 FechaCreacion = new DateTime(2026, 9, 17, 20, 15, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 17, 20, 15, 0),
                 Estado = EstadoReserva.Pendiente
