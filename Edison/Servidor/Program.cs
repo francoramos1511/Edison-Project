@@ -52,4 +52,8 @@ builder.Services.AddHostedService<ServidorTcp>();
 builder.Services.AddHostedService<ApagadoPorConsola>();
 
 WebApplication app = builder.Build();
+
+// Para comprobar que la parte HTTP del servidor está levantada (Postman, docker, etc.).
+app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
+
 await app.RunAsync();

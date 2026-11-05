@@ -15,6 +15,7 @@ services:
       DB_PASSWORD: "edison"
     ports:
       - "6669:6669"
+      - "5000:5000"
     volumes:
       - ./data/imagenes:/out/Imagenes
       - ./data/comprobantes:/out/Comprobantes
