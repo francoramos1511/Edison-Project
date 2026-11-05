@@ -1,27 +1,19 @@
-using System.Runtime.InteropServices;
+using Mensajeria;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ServidorComprobantes;
 
-using CancellationTokenSource cts = new CancellationTokenSource();
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-Console.CancelKeyPress += (_, e) =>
-{
-    e.Cancel = true;
-    cts.Cancel();
-};
+builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-comprobantes"));
+builder.Services.AddSingleton<GeneradorDeComprobantes>();
+builder.Services.AddHostedService<ConsumidorComprobantesHost>();
 
-using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, contexto =>
-{
-    contexto.Cancel = true;
-    cts.Cancel();
-});
+IHost host = builder.Build();
 
 Console.WriteLine("ServidorComprobantes iniciado. Presione Ctrl+C para cerrar.");
 
-try
-{
-    await Task.Delay(Timeout.Infinite, cts.Token);
-}
-catch (OperationCanceledException)
-{
-}
+await host.RunAsync();
 
 Console.WriteLine("ServidorComprobantes apagado.");

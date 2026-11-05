@@ -92,10 +92,13 @@ services:
       context: .
       dockerfile: Dockerfile.comprobantes
     environment:
+      CarpetaComprobantesVenta: "/out/Comprobantes"
       RABBITMQ_HOST: "rabbitmq"
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: "guest"
       RABBITMQ_PASSWORD: "guest"
+    volumes:
+      - ./data/comprobantes-ventas:/out/Comprobantes
     depends_on:
       rabbitmq:
         condition: service_healthy
