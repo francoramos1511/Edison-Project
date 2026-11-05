@@ -54,6 +54,19 @@ public class PublicadorEventos(ConexionRabbitMQ conexionRabbit) : IAsyncDisposab
             durable: true,
             autoDelete: false);
 
+        foreach ((string cola, string[] routingKeys) in RutasEventos.SuscripcionesPorCola)
+        {
+            await canal.QueueDeclareAsync(
+                queue: cola,
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                arguments: new Dictionary<string, object?> { { "x-queue-type", "quorum" } });
+
+            foreach (string routingKey in routingKeys)
+                await canal.QueueBindAsync(cola, RutasEventos.Exchange, routingKey);
+        }
+
         return canal;
     }
 
