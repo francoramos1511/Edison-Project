@@ -13,6 +13,10 @@ services:
       DB_NAME: "edison"
       DB_USER: "edison"
       DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
     ports:
       - "6669:6669"
       - "5000:5000"
@@ -21,6 +25,8 @@ services:
       - ./data/comprobantes:/out/Comprobantes
     depends_on:
       mysql:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   cliente:
@@ -55,5 +61,20 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   mysql-data:
+  rabbitmq-data:
