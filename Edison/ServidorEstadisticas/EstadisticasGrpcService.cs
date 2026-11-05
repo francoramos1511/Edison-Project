@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Grpc.Core;
 using ServidorEstadisticas.Grpc;
 using ServidorEstadisticas.Modelos;
@@ -8,13 +9,28 @@ namespace ServidorEstadisticas;
 public class EstadisticasGrpcService(RepositorioEstadisticas repositorio, NotificadorEstadisticasEnVivo notificador)
     : EstadisticasGrpc.EstadisticasGrpcBase
 {
-    // CA1, parte 1: el snapshot inicial. La parte "en vivo" (suscribirse a los cambios) se agrega
-    // en el proximo commit.
+    // CA1: manda el snapshot inicial y despues se queda suscripto, reenviando cada actualizacion
+    // que NotificadorEstadisticasEnVivo publique para este modelo, hasta que el cliente corte.
     public override async Task ObtenerEstadisticasModelo(
         ModeloRequest request, IServerStreamWriter<EstadisticaModeloResponse> responseStream, ServerCallContext context)
     {
         EstadisticaModelo? actual = await repositorio.ObtenerPorModeloAsync(request.Modelo);
         await responseStream.WriteAsync(MapearRespuesta(request.Modelo, actual));
+
+        (Guid id, ChannelReader<EstadisticaModelo> lector) = notificador.Suscribirse(request.Modelo);
+        try
+        {
+            await foreach (EstadisticaModelo actualizacion in lector.ReadAllAsync(context.CancellationToken))
+                await responseStream.WriteAsync(MapearRespuesta(request.Modelo, actualizacion));
+        }
+        catch (OperationCanceledException)
+        {
+            // El cliente corto la conexion (o el servidor se esta apagando); es la salida normal.
+        }
+        finally
+        {
+            notificador.Desuscribirse(request.Modelo, id);
+        }
     }
 
     // Si el modelo todavia no tiene reservas ni ventas no es un error: puede existir en el
