@@ -103,6 +103,26 @@ listo antes de levantar el Servidor.
 hace falta inspeccionarlos: `docker compose exec mysql mysql -uedison -pedison edison`). Para arrancar de
 cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
 
+## Servicio de estadísticas comerciales (SEC1, SEC2)
+
+`estadisticas` (puerto 5002, base `edison_estadisticas`) escucha eventos de RabbitMQ y lleva contadores por
+modelo y generales (SEC1, SEC2), y los expone por gRPC al cliente administrativo (CA1, CA2). No necesita
+bind mount: todo lo que persiste queda en MySQL. Detalle completo de diseño en
+`ServidorEstadisticas/README.md`.
+
+| Variable | Valor en compose |
+|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `mysql` / `3306` / `edison_estadisticas` / `edison` / `edison` |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `rabbitmq` / `5672` / `guest` / `guest` |
+
+Igual que el Servidor principal, este servicio es ASP.NET Core y lee la configuración con `IConfiguration`
+(`appsettings.json`, pisable con variables de entorno).
+
+**gRPC**: Kestrel está en `Http1AndHttp2`, así que el mismo puerto 5002 sirve `/health` (REST) y el servicio
+`EstadisticasGrpc` (h2c, sin TLS) — no hace falta exponer un puerto aparte en el compose. `ObtenerEstadisticasModelo`
+es streaming (CA1, consulta en vivo de un modelo); `ObtenerEstadisticasGenerales` es unaria con filtros
+opcionales (CA2).
+
 ## Estado
 
 - [x] Dockerfiles de una sola etapa para Servidor y Cliente, sin multi-stage build

@@ -2,6 +2,7 @@ using Common;
 using Dominio.Administradores;
 using Dominio.Database;
 using Dominio.Servicios;
+using Mensajeria;
 using Servidor;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -44,7 +45,7 @@ builder.Services.AddSingleton(sp =>
     return logicaReserva;
 });
 
-builder.Services.AddSingleton<ConexionRabbitMQ>();
+builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-servidor"));
 builder.Services.AddSingleton<PublicadorEventos>();
 builder.Services.AddSingleton<NotificadorEventos>();
 

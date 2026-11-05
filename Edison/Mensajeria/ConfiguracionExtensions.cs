@@ -1,4 +1,6 @@
-namespace Servidor;
+using Microsoft.Extensions.Configuration;
+
+namespace Mensajeria;
 
 public static class ConfiguracionExtensions
 {

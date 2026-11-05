@@ -10,6 +10,15 @@
     <ItemGroup>
       <ProjectReference Include="..\Common\Common.csproj" />
       <ProjectReference Include="..\Mensajeria\Mensajeria.csproj" />
+      <ProjectReference Include="..\Dominio\Dominio.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Protobuf Include="Protos\estadisticas.proto" GrpcServices="Server" />
     </ItemGroup>
 
 </Project>

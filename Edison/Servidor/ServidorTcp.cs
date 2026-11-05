@@ -5,6 +5,7 @@ using Common;
 using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
+using Mensajeria;
 
 namespace Servidor;
 
