@@ -10,6 +10,7 @@ public class Reserva
     public DateTime FechaCreacion { get; set; }
     public DateTime FechaUltimaActualizacion { get; set; }
     public EstadoReserva Estado { get; set; }
+    public int? IdPago { get; set; }
 }
 
 public enum EstadoReserva 
@@ -17,5 +18,6 @@ public enum EstadoReserva
     Pendiente,
     Confirmada,
     Rechazada,
-    Cancelada
+    Cancelada,
+    Vendida
 }

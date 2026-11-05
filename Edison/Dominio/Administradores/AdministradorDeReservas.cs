@@ -40,6 +40,22 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
         return await comando.ExecuteNonQueryAsync() == 1;
     }
 
+    public async Task<bool> RegistrarVenta(Reserva reserva)
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText =
+            "UPDATE reservas SET estado = @estado, id_pago = @idPago, fecha_ultima_actualizacion = @actualizacion " +
+            "WHERE id = @id AND estado = @estadoAnterior";
+        comando.Parameters.AddWithValue("@estado", EstadoReserva.Vendida.ToString());
+        comando.Parameters.AddWithValue("@idPago", reserva.IdPago);
+        comando.Parameters.AddWithValue("@actualizacion", reserva.FechaUltimaActualizacion);
+        comando.Parameters.AddWithValue("@id", reserva.Id);
+        comando.Parameters.AddWithValue("@estadoAnterior", EstadoReserva.Confirmada.ToString());
+
+        return await comando.ExecuteNonQueryAsync() == 1;
+    }
+
     public async Task<List<Reserva>> ObtenerTodasLasReservas()
     {
         return await ConsultarReservas("");
@@ -58,7 +74,7 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
     public async Task<List<Reserva>> ObtenerReservasActivasDeModelo(string nombreDeModelo)
     {
         return await ConsultarReservas("WHERE reservas.nombre_modelo = @valor " +
-                                       "AND reservas.estado IN ('Pendiente', 'Confirmada')", nombreDeModelo);
+                                       "AND reservas.estado IN ('Pendiente', 'Confirmada', 'Vendida')", nombreDeModelo);
     }
 
     public async Task<List<Reserva>> ObtenerReservasDeUsuario(string nombreDeUsuario)
@@ -85,7 +101,8 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
                 PrecioReservado = lector.GetDecimal("precio_reservado"),
                 FechaCreacion = lector.GetDateTime("fecha_creacion"),
                 FechaUltimaActualizacion = lector.GetDateTime("fecha_ultima_actualizacion"),
-                Estado = Enum.Parse<EstadoReserva>(lector.GetString("estado"))
+                Estado = Enum.Parse<EstadoReserva>(lector.GetString("estado")),
+                IdPago = lector.IsDBNull(lector.GetOrdinal("id_pago")) ? null : lector.GetInt32("id_pago")
             });
         return reservas;
     }

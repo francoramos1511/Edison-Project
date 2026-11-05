@@ -71,7 +71,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
                 List<Reserva> reservasConfirmadas = (await administradorDeReservas
                     .ObtenerReservasDeModelo(modelo.Nombre))
-                    .FindAll(r => r.Estado == EstadoReserva.Confirmada);
+                    .FindAll(r => r.Estado is EstadoReserva.Confirmada or EstadoReserva.Vendida);
                 reserva.Estado = modelo.StockInicial <= reservasConfirmadas.Count
                     ? EstadoReserva.Rechazada
                     : EstadoReserva.Confirmada;
@@ -212,6 +212,33 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         CancelarEsperaDeReserva(reserva.Id);
         await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
+
+        return reserva;
+    }
+
+    public async Task<Reserva> ConvertirEnVenta(int idReserva, int idPago)
+    {
+        Reserva? reserva;
+        await lockModelosYReservas.WaitAsync();
+        try
+        {
+            reserva = await administradorDeReservas.ObtenerReserva(idReserva);
+            if (reserva == null)
+                throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+            if (reserva.Estado != EstadoReserva.Confirmada)
+                throw new OperacionInvalidaException(
+                    $"Solo una reserva confirmada puede pasar a venta (la reserva está {reserva.Estado}).");
+
+            reserva.Estado = EstadoReserva.Vendida;
+            reserva.IdPago = idPago;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            if (!await administradorDeReservas.RegistrarVenta(reserva))
+                throw new OperacionInvalidaException("La reserva cambió de estado, intente nuevamente.");
+        }
+        finally { lockModelosYReservas.Release(); }
+
+        await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.VentaRegistrada, reserva.ModeloReservado.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Vendida);
 
         return reserva;
     }
