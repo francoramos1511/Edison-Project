@@ -8,9 +8,6 @@ using Dominio.Servicios;
 
 namespace Servidor;
 
-// El servidor TCP de los obligatorios anteriores, ahora corriendo dentro del host web.
-// Cuando el host se apaga (Ctrl+C, docker stop) se cancela stoppingToken: se deja de aceptar
-// clientes, se desconecta a los activos y se espera a que terminen sus tareas.
 public class ServidorTcp(IConfiguration configuracion, AccionesMenu accionesMenu, LogicaSesion logicaSesion,
     LogicaReserva logicaReserva) : BackgroundService
 {
