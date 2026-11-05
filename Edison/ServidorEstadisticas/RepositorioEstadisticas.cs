@@ -6,7 +6,9 @@ namespace ServidorEstadisticas;
 
 public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
 {
-    public async Task RegistrarReservaConfirmadaAsync(Guid eventoId, string modelo)
+    // Devuelve la fila ya actualizada (o null si el evento era un duplicado y no se toco nada),
+    // para que quien llama pueda publicarla en vivo sin tener que volver a consultar la base.
+    public async Task<EstadisticaModelo?> RegistrarReservaConfirmadaAsync(Guid eventoId, string modelo)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlTransaction transaccion = await conexion.BeginTransactionAsync();
@@ -14,22 +16,26 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         if (!await EsEventoNuevoAsync(conexion, transaccion, eventoId, "reserva.confirmada"))
         {
             await transaccion.CommitAsync();
-            return;
+            return null;
         }
 
-        await using MySqlCommand comando = conexion.CreateCommand();
-        comando.Transaction = transaccion;
-        comando.CommandText =
-            "INSERT INTO estadisticas_modelo (modelo, cantidad_reservas_confirmadas) " +
-            "VALUES (@modelo, 1) " +
-            "ON DUPLICATE KEY UPDATE cantidad_reservas_confirmadas = cantidad_reservas_confirmadas + 1";
-        comando.Parameters.AddWithValue("@modelo", modelo);
-        await comando.ExecuteNonQueryAsync();
+        await using (MySqlCommand comando = conexion.CreateCommand())
+        {
+            comando.Transaction = transaccion;
+            comando.CommandText =
+                "INSERT INTO estadisticas_modelo (modelo, cantidad_reservas_confirmadas) " +
+                "VALUES (@modelo, 1) " +
+                "ON DUPLICATE KEY UPDATE cantidad_reservas_confirmadas = cantidad_reservas_confirmadas + 1";
+            comando.Parameters.AddWithValue("@modelo", modelo);
+            await comando.ExecuteNonQueryAsync();
+        }
 
+        EstadisticaModelo actualizado = await LeerFilaAsync(conexion, transaccion, modelo);
         await transaccion.CommitAsync();
+        return actualizado;
     }
 
-    public async Task RegistrarVentaAsync(Guid eventoId, string modelo, decimal importe)
+    public async Task<EstadisticaModelo?> RegistrarVentaAsync(Guid eventoId, string modelo, decimal importe)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlTransaction transaccion = await conexion.BeginTransactionAsync();
@@ -37,21 +43,39 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         if (!await EsEventoNuevoAsync(conexion, transaccion, eventoId, "venta.registrada"))
         {
             await transaccion.CommitAsync();
-            return;
+            return null;
         }
 
+        await using (MySqlCommand comando = conexion.CreateCommand())
+        {
+            comando.Transaction = transaccion;
+            comando.CommandText =
+                "INSERT INTO estadisticas_modelo (modelo, cantidad_ventas_acreditadas, total_facturado) " +
+                "VALUES (@modelo, 1, @importe) " +
+                "ON DUPLICATE KEY UPDATE cantidad_ventas_acreditadas = cantidad_ventas_acreditadas + 1, " +
+                "total_facturado = total_facturado + @importe";
+            comando.Parameters.AddWithValue("@modelo", modelo);
+            comando.Parameters.AddWithValue("@importe", importe);
+            await comando.ExecuteNonQueryAsync();
+        }
+
+        EstadisticaModelo actualizado = await LeerFilaAsync(conexion, transaccion, modelo);
+        await transaccion.CommitAsync();
+        return actualizado;
+    }
+
+    // La fila recien se inserto/actualizo en esta misma transaccion, asi que siempre existe.
+    private static async Task<EstadisticaModelo> LeerFilaAsync(
+        MySqlConnection conexion, MySqlTransaction transaccion, string modelo)
+    {
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.Transaction = transaccion;
-        comando.CommandText =
-            "INSERT INTO estadisticas_modelo (modelo, cantidad_ventas_acreditadas, total_facturado) " +
-            "VALUES (@modelo, 1, @importe) " +
-            "ON DUPLICATE KEY UPDATE cantidad_ventas_acreditadas = cantidad_ventas_acreditadas + 1, " +
-            "total_facturado = total_facturado + @importe";
+        comando.CommandText = "SELECT * FROM estadisticas_modelo WHERE modelo = @modelo";
         comando.Parameters.AddWithValue("@modelo", modelo);
-        comando.Parameters.AddWithValue("@importe", importe);
-        await comando.ExecuteNonQueryAsync();
 
-        await transaccion.CommitAsync();
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        await lector.ReadAsync();
+        return LeerEstadisticaModelo(lector);
     }
 
     public async Task<EstadisticaModelo?> ObtenerPorModeloAsync(string modelo)
