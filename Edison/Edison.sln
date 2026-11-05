@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "Common\Common.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mensajeria", "Mensajeria\Mensajeria.csproj", "{2A511061-A848-4D68-96B9-7DF08851F491}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ServidorPagos", "ServidorPagos\ServidorPagos.csproj", "{0DFD16BA-5AF4-490B-AB3F-2300D6316D24}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{2A511061-A848-4D68-96B9-7DF08851F491}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2A511061-A848-4D68-96B9-7DF08851F491}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2A511061-A848-4D68-96B9-7DF08851F491}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0DFD16BA-5AF4-490B-AB3F-2300D6316D24}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0DFD16BA-5AF4-490B-AB3F-2300D6316D24}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0DFD16BA-5AF4-490B-AB3F-2300D6316D24}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0DFD16BA-5AF4-490B-AB3F-2300D6316D24}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
