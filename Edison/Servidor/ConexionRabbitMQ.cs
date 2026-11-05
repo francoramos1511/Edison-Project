@@ -1,3 +1,4 @@
+using Mensajeria;
 using RabbitMQ.Client;
 
 namespace Servidor;

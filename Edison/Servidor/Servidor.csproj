@@ -10,6 +10,7 @@
     <ItemGroup>
       <ProjectReference Include="..\Common\Common.csproj" />
       <ProjectReference Include="..\Dominio\Dominio.csproj" />
+      <ProjectReference Include="..\Mensajeria\Mensajeria.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,4 +1,4 @@
-namespace Servidor;
+namespace Mensajeria;
 
 public static class ConfiguracionExtensions
 {
