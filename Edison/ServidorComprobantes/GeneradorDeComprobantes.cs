@@ -8,6 +8,7 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
 {
     public const string ClaveCarpeta = "CarpetaComprobantesVenta";
     public const string ClaveTiempoDeGeneracion = "TiempoDeGeneracionComprobante";
+    public const string ClaveWebhookUrl = "WebhookComprobantesUrl";
 
     public async Task GenerarAsync(ComprobanteVenta comprobante)
     {
@@ -22,6 +23,17 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
         string texto = GenerarTexto(comprobante);
         string ruta = Path.Combine(carpeta, $"Comprobante_Venta_{comprobante.IdPago}.txt");
         await File.WriteAllTextAsync(ruta, texto);
+
+        // SC3 (opcional): si hay una URL de webhook configurada, se notifica al terminar.
+        string? webhookUrl = configuracion[ClaveWebhookUrl];
+        if (!string.IsNullOrWhiteSpace(webhookUrl))
+            await NotificarWebhookAsync(webhookUrl, comprobante);
+    }
+
+    private static Task NotificarWebhookAsync(string webhookUrl, ComprobanteVenta comprobante)
+    {
+        // TODO: implementar el envio real (proximo commit)
+        return Task.CompletedTask;
     }
 
     public static string GenerarTexto(ComprobanteVenta comprobante)
