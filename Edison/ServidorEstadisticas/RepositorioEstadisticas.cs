@@ -1,5 +1,6 @@
 using Dominio.Database;
 using MySqlConnector;
+using ServidorEstadisticas.Modelos;
 
 namespace ServidorEstadisticas;
 
@@ -53,6 +54,20 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         await transaccion.CommitAsync();
     }
 
+    public async Task<EstadisticaModelo?> ObtenerPorModeloAsync(string modelo)
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "SELECT * FROM estadisticas_modelo WHERE modelo = @modelo";
+        comando.Parameters.AddWithValue("@modelo", modelo);
+
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        if (!await lector.ReadAsync())
+            return null;
+
+        return LeerEstadisticaModelo(lector);
+    }
+
     // Intenta registrar el evento como procesado. Devuelve false si ya estaba (evento duplicado,
     // por ejemplo si RabbitMQ lo reentregó), en cuyo caso no hay que aplicar su efecto de nuevo.
     private static async Task<bool> EsEventoNuevoAsync(
@@ -68,5 +83,16 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
 
         int filasAfectadas = await comando.ExecuteNonQueryAsync();
         return filasAfectadas > 0;
+    }
+
+    private static EstadisticaModelo LeerEstadisticaModelo(MySqlDataReader lector)
+    {
+        return new EstadisticaModelo
+        {
+            Modelo = lector.GetString("modelo"),
+            CantidadReservasConfirmadas = lector.GetInt32("cantidad_reservas_confirmadas"),
+            CantidadVentasAcreditadas = lector.GetInt32("cantidad_ventas_acreditadas"),
+            TotalFacturado = lector.GetDecimal("total_facturado")
+        };
     }
 }
