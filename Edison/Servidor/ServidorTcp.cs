@@ -1,79 +1,41 @@
-﻿using System.Net.Sockets;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Common;
-using Dominio.Administradores;
-using Dominio.Database;
 using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
 
 namespace Servidor;
 
-class Servidor
+// El servidor TCP de los obligatorios anteriores, ahora corriendo dentro del host web.
+// Cuando el host se apaga (Ctrl+C, docker stop) se cancela stoppingToken: se deja de aceptar
+// clientes, se desconecta a los activos y se espera a que terminen sus tareas.
+public class ServidorTcp(SettingsManager settings, AccionesMenu accionesMenu, LogicaSesion logicaSesion,
+    LogicaReserva logicaReserva) : BackgroundService
 {
-    private static readonly SettingsManager settingsManager = new SettingsManager();
-    private static readonly FabricaDeConexiones fabricaDeConexiones = new FabricaDeConexiones(settingsManager);
-    private static readonly AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios(fabricaDeConexiones);
-    private static readonly AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos(fabricaDeConexiones);
-    private static readonly AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas(fabricaDeConexiones);
-    private static readonly SemaphoreSlim lockModelosYReservas = new(1, 1);
-    private static readonly LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
-    private static readonly LogicaHistorial logicaHistorial =
-        new LogicaHistorial(new AdministradorDeAccionesDeUsuario(fabricaDeConexiones));
-    private static readonly LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos,
-        administradorDeReservas, logicaHistorial, lockModelosYReservas);
-    private static readonly LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas,
-        administradorDeModelos, logicaHistorial, lockModelosYReservas);
-    private static readonly LogicaSesion logicaSesion =
-        new LogicaSesion(new AdministradorSesion(fabricaDeConexiones), logicaUsuario, logicaHistorial);
-    private static readonly AccionesMenu accionesMenu = new AccionesMenu(administradorDeUsuarios,
-        administradorDeModelos, administradorDeReservas, logicaUsuario, logicaHistorial, logicaModelo,
-        logicaReserva, logicaSesion);
+    private readonly object lockHilosClientes = new();
+    private readonly object lockClientesActivos = new();
+    private readonly List<NetworkDataHelper> clientesActivos = new();
+    private readonly List<Task> tareasClientes = new();
+    private int clientesConectados = 0;
+    private int siguienteIdCliente = 0;
 
-    private static readonly object lockHilosClientes = new object();
-    private static readonly object lockClientesActivos = new object();
-    private static readonly List<NetworkDataHelper> clientesActivos = new List<NetworkDataHelper>();
-    private static readonly List<Task> tareasClientes = new List<Task>();
-    private static int clientesConectados = 0;
-    private static int siguienteIdCliente = 0;
-
-    static async Task Main(string[] args)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        Console.WriteLine("¡Empezando servidor!");
-
-        IPAddress ipServidor = IPAddress.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveIpServidor));
-        int puertoServidor = int.Parse(settingsManager.LeerConfig(ServidorConfig.ClavePuertoServidor));
-        int tiempoDeEsperaDeReserva =
-            int.Parse(settingsManager.LeerConfig(ServidorConfig.ClaveTiempoDeEsperaDeReserva));
-
-        logicaReserva.ConfigurarTiempoDeEspera(tiempoDeEsperaDeReserva);
-
-        string carpetaComprobantes = settingsManager.LeerConfig(ServidorConfig.ClaveCarpetaComprobantes);
-        if (!string.IsNullOrWhiteSpace(carpetaComprobantes))
-            logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
+        IPAddress ipServidor = IPAddress.Parse(settings.LeerConfig(ServidorConfig.ClaveIpServidor));
+        int puertoServidor = int.Parse(settings.LeerConfig(ServidorConfig.ClavePuertoServidor));
 
         await logicaReserva.ReanudarReservasPendientes();
 
         TcpListener listener = new TcpListener(ipServidor, puertoServidor);
         listener.Start(6);
+        Console.WriteLine($"Servidor TCP escuchando en {ipServidor}:{puertoServidor}. Esperando a que se conecten clientes...");
 
-        Console.WriteLine("Esperando a que se conecten clientes...");
-        Console.WriteLine("Puede escribir \"salir\" en cualquier momento para cerrar el servidor de forma controlada (se desconectarán todos los clientes).");
-
-        Task aceptandoClientes = AceptarClientesAsync(listener);
-
-        if (!SeEscribioSalirEnConsola())
-        {
-            await aceptandoClientes;
-            return;
-        }
-
-        listener.Stop();
-        await aceptandoClientes;
+        using (stoppingToken.Register(listener.Stop))
+            await AceptarClientesAsync(listener);
 
         Console.WriteLine("El servidor dejó de aceptar nuevas conexiones.");
-
         Console.WriteLine("Cerrando conexiones activas...");
         DesconectarClientesActivos();
 
@@ -82,10 +44,10 @@ class Servidor
             pendientes = tareasClientes.ToArray();
         await Task.WhenAll(pendientes);
 
-        Console.WriteLine("Servidor apagado.");
+        Console.WriteLine("Servidor TCP apagado.");
     }
 
-    static void DesconectarClientesActivos()
+    private void DesconectarClientesActivos()
     {
         List<NetworkDataHelper> clientes;
         lock (lockClientesActivos)
@@ -103,7 +65,7 @@ class Servidor
         }
     }
 
-    static async Task AceptarClientesAsync(TcpListener listener)
+    private async Task AceptarClientesAsync(TcpListener listener)
     {
         while (true)
         {
@@ -128,24 +90,7 @@ class Servidor
         }
     }
 
-    static bool SeEscribioSalirEnConsola()
-    {
-        string? comandoConsola;
-        while ((comandoConsola = Console.ReadLine()) != null)
-        {
-            if (comandoConsola.Trim().Equals("salir", StringComparison.OrdinalIgnoreCase))
-            {
-                Console.WriteLine("Cerrando servidor...");
-                return true;
-            }
-
-            Console.WriteLine("Comando no reconocido. Escriba \"salir\" para apagar el servidor.");
-        }
-
-        return false;
-    }
-
-    static async Task ManejarClienteAsync(TcpClient clienteTcp, int clienteId)
+    private async Task ManejarClienteAsync(TcpClient clienteTcp, int clienteId)
     {
         Console.WriteLine($"Se conectó el cliente {clienteId}, yaay");
         NetworkDataHelper ndh = new NetworkDataHelper(clienteTcp);
@@ -213,7 +158,7 @@ class Servidor
         }
     }
 
-    static async Task DespacharComandoAutenticadoAsync(NetworkDataHelper ndh, Comando comando, byte[] datosComando)
+    private async Task DespacharComandoAutenticadoAsync(NetworkDataHelper ndh, Comando comando, byte[] datosComando)
     {
         if (datosComando.Length < sizeof(int))
         {
