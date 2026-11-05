@@ -115,9 +115,8 @@ modelo y generales. No necesita bind mount: todo lo que expone es a través de d
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `mysql` / `3306` / `edison_estadisticas` / `edison` / `edison` |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `rabbitmq` / `5672` / `guest` / `guest` |
 
-A diferencia del Servidor (que usa `SettingsManager`/`App.config`), este servicio es ASP.NET Core y lee la
-configuración con `IConfiguration` (`appsettings.json`, pisable con variables de entorno) — mismo mecanismo
-que ya usa el Servidor principal desde `servidor-host-web`.
+Igual que el Servidor principal, este servicio es ASP.NET Core y lee la configuración con `IConfiguration`
+(`appsettings.json`, pisable con variables de entorno).
 
 ## Estado
 

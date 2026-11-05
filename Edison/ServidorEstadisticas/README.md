@@ -11,7 +11,8 @@ Cola `estadisticas` (ya declarada por `RutasEventos`, exchange `edison.eventos`)
 - `venta.registrada` → `RegistrarVentaAsync`
 
 `ConsumidorEstadisticasHost` (`BackgroundService`) abre la conexión con `ConexionRabbitMQ` y arranca
-`ConsumidorEstadisticas` (hereda de `Mensajeria.ConsumidorBase`, que ya resuelve el ack/nack y los reintentos).
+`ConsumidorEstadisticas` (hereda de `Mensajeria.ConsumidorBase`, que hace el ack/nack: un JSON inválido se descarta y cualquier
+otro error vuelve a la cola para reintentarse).
 
 ## Esquema (`Database/init.sql`, base `edison_estadisticas`)
 
