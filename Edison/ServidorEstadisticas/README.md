@@ -1,8 +1,7 @@
 # ServidorEstadisticas
 
 Escucha eventos de dominio por RabbitMQ y lleva estadísticas comerciales por modelo y generales (SEC1, SEC2
-de la letra). No expone nada por fuera todavía — eso lo hace `grpc-estadisticas`, la próxima rama, que va a
-consumir `RepositorioEstadisticas` directamente.
+de la letra), y las expone por gRPC para el cliente administrativo (CA1, CA2).
 
 ## Qué escucha
 
@@ -43,6 +42,31 @@ mitad de camino, no queda un estado a medio aplicar.
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexión a MySQL (`FabricaDeConexiones`) |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Conexión a RabbitMQ (`ConexionRabbitMQ`) |
+
+## Contrato gRPC (CA1, CA2)
+
+Definido en `Protos/estadisticas.proto`, servicio `EstadisticasGrpc`. Kestrel está configurado en
+`Http1AndHttp2` (`Program.cs`) para que gRPC y el `/health` REST convivan en el mismo puerto 5002, sin TLS
+(h2c) — necesario porque gRPC solo corre sobre HTTP/2.
+
+- **`ObtenerEstadisticasModelo(ModeloRequest) returns (stream EstadisticaModeloResponse)`** — CA1, la
+  consulta en vivo de un modelo puntual. Manda primero un snapshot con el estado actual (en cero si el
+  modelo no tuvo movimientos todavía) y después se queda abierto: cada vez que `ConsumidorEstadisticas`
+  procesa un evento que toca ese modelo, `NotificadorEstadisticasEnVivo` empuja la actualización y el
+  servidor la reenvía por el mismo stream, sin que el cliente tenga que volver a pedir nada. Es *push*, no
+  *polling*: se apoya en `System.Threading.Channels` — cada llamada en curso se suscribe con un canal propio,
+  y se desuscribe automáticamente (vía `context.CancellationToken`) cuando el cliente corta la conexión, para
+  no acumular canales huérfanos.
+- **`ObtenerEstadisticasGenerales(FiltroGeneralesRequest) returns (EstadisticasGeneralesResponse)`** — CA2,
+  unaria. Filtros opcionales (`optional` de proto3, con sus flags `HasModeloContiene`/`HasMinimoVentas`):
+  `modelo_contiene` (substring, case-insensitive) y `minimo_ventas`. Se filtra en memoria sobre lo que ya
+  trae `ObtenerGeneralesAsync` (el conjunto es chico, un modelo por fila). **Los totales
+  (`cantidad_total_ventas`, `facturacion_general`) se recalculan sobre el subconjunto filtrado**, no sobre el
+  total global del negocio — si el admin filtra, se asume que quiere ver los totales de lo que está mirando.
+
+**Supuesto de tipos**: `total_facturado`/`facturacion_general` se mandan como `double` porque protobuf no
+tiene un tipo `decimal` nativo; para montos de venta en este contexto la pérdida de precisión de `double` es
+irrelevante en la práctica.
 
 ## Decisión de diseño: `ConexionRabbitMQ` y `LeerObligatoria` se movieron a `Mensajeria`
 
