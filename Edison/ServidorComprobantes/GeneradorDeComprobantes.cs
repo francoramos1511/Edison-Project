@@ -1,4 +1,5 @@
 using Mensajeria;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
 using ServidorComprobantes.Modelos;
 
@@ -30,10 +31,31 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
             await NotificarWebhookAsync(webhookUrl, comprobante);
     }
 
-    private static Task NotificarWebhookAsync(string webhookUrl, ComprobanteVenta comprobante)
+    private static readonly HttpClient httpClient = new HttpClient();
+
+    // Fallo de red o el endpoint caido no deben perder el comprobante: ya se escribio a disco antes
+    // de llegar aca, asi que solo logueamos y seguimos (no relanzamos, para no reencolar el evento).
+    private static async Task NotificarWebhookAsync(string webhookUrl, ComprobanteVenta comprobante)
     {
-        // TODO: implementar el envio real (proximo commit)
-        return Task.CompletedTask;
+        try
+        {
+            var payload = new
+            {
+                idPago = comprobante.IdPago,
+                idReserva = comprobante.IdReserva,
+                modelo = comprobante.Modelo,
+                importe = comprobante.Importe,
+                fecha = comprobante.Fecha
+            };
+
+            HttpResponseMessage respuesta = await httpClient.PostAsJsonAsync(webhookUrl, payload);
+            if (!respuesta.IsSuccessStatusCode)
+                Console.WriteLine($"El webhook respondio {(int)respuesta.StatusCode} para la venta #{comprobante.IdPago}");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"No se pudo notificar el webhook para la venta #{comprobante.IdPago}: {e.Message}");
+        }
     }
 
     public static string GenerarTexto(ComprobanteVenta comprobante)
