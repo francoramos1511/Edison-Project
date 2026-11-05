@@ -8,6 +8,7 @@ IConfiguration configuracion = builder.Configuration;
 builder.Services.AddSingleton(new FabricaDeConexiones(configuracion.LeerObligatoria));
 builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-estadisticas"));
 builder.Services.AddSingleton<RepositorioEstadisticas>();
+builder.Services.AddHostedService<ConsumidorEstadisticasHost>();
 
 WebApplication app = builder.Build();
 
