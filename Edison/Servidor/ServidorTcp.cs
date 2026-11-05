@@ -11,7 +11,7 @@ namespace Servidor;
 // El servidor TCP de los obligatorios anteriores, ahora corriendo dentro del host web.
 // Cuando el host se apaga (Ctrl+C, docker stop) se cancela stoppingToken: se deja de aceptar
 // clientes, se desconecta a los activos y se espera a que terminen sus tareas.
-public class ServidorTcp(SettingsManager settings, AccionesMenu accionesMenu, LogicaSesion logicaSesion,
+public class ServidorTcp(IConfiguration configuracion, AccionesMenu accionesMenu, LogicaSesion logicaSesion,
     LogicaReserva logicaReserva) : BackgroundService
 {
     private readonly object lockHilosClientes = new();
@@ -23,8 +23,8 @@ public class ServidorTcp(SettingsManager settings, AccionesMenu accionesMenu, Lo
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        IPAddress ipServidor = IPAddress.Parse(settings.LeerConfig(ServidorConfig.ClaveIpServidor));
-        int puertoServidor = int.Parse(settings.LeerConfig(ServidorConfig.ClavePuertoServidor));
+        IPAddress ipServidor = IPAddress.Parse(configuracion.LeerObligatoria(ServidorConfig.ClaveIpServidor));
+        int puertoServidor = int.Parse(configuracion.LeerObligatoria(ServidorConfig.ClavePuertoServidor));
 
         await logicaReserva.ReanudarReservasPendientes();
 

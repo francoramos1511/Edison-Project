@@ -4,11 +4,12 @@ using Dominio.Database;
 using Dominio.Servicios;
 using Servidor;
 
+// La configuración sale de appsettings.json, y cada clave se puede pisar con una variable
+// de entorno del mismo nombre (así la configura docker-compose).
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-SettingsManager settings = new SettingsManager();
+IConfiguration configuracion = builder.Configuration;
 
-builder.Services.AddSingleton(settings);
-builder.Services.AddSingleton(new FabricaDeConexiones(settings));
+builder.Services.AddSingleton(new FabricaDeConexiones(configuracion.LeerObligatoria));
 
 builder.Services.AddSingleton<AdministradorDeUsuarios>();
 builder.Services.AddSingleton<AdministradorSesion>();
@@ -36,9 +37,10 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<LogicaHistorial>(),
         lockModelosYReservas);
 
-    logicaReserva.ConfigurarTiempoDeEspera(int.Parse(settings.LeerConfig(ServidorConfig.ClaveTiempoDeEsperaDeReserva)));
+    logicaReserva.ConfigurarTiempoDeEspera(
+        int.Parse(configuracion.LeerObligatoria(ServidorConfig.ClaveTiempoDeEsperaDeReserva)));
 
-    string carpetaComprobantes = settings.LeerConfig(ServidorConfig.ClaveCarpetaComprobantes);
+    string? carpetaComprobantes = configuracion[ServidorConfig.ClaveCarpetaComprobantes];
     if (!string.IsNullOrWhiteSpace(carpetaComprobantes))
         logicaReserva.ConfigurarCarpetaComprobantes(carpetaComprobantes);
 
