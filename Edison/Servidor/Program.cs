@@ -46,11 +46,14 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton<ConexionRabbitMQ>();
 builder.Services.AddSingleton<PublicadorEventos>();
+builder.Services.AddSingleton<NotificadorEventos>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
 
 WebApplication app = builder.Build();
+
+app.Services.GetRequiredService<NotificadorEventos>();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 
