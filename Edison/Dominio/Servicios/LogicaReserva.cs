@@ -28,6 +28,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             {
                 UsuarioQueReservo = usuarioQueReservo,
                 ModeloReservado = modeloAReservar,
+                PrecioReservado = modeloAReservar.Precio,
                 FechaCreacion = DateTime.Now,
                 FechaUltimaActualizacion = DateTime.Now,
                 Estado = EstadoReserva.Pendiente
@@ -132,7 +133,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                                 Reserva #{reserva.Id}
                                 Usuario: {reserva.UsuarioQueReservo.Nombre}
                                 Modelo: {reserva.ModeloReservado.Nombre}
-                                Precio: {reserva.ModeloReservado.Precio}
+                                Precio: {reserva.PrecioReservado}
                                 Fecha de entrega prometida: {reserva.ModeloReservado.FechaDeEntregaPrometida:yyyy-MM-dd}
                                 Fecha de solicitud: {reserva.FechaCreacion:yyyy-MM-dd HH:mm:ss}
                                 Fecha de confirmación: {reserva.FechaUltimaActualizacion:yyyy-MM-dd HH:mm:ss}

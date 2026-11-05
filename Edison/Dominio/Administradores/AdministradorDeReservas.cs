@@ -11,10 +11,11 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
         await using MySqlCommand comando = conexion.CreateCommand();
         comando.CommandText =
-            "INSERT INTO reservas (nombre_usuario, nombre_modelo, fecha_creacion, fecha_ultima_actualizacion, estado) " +
-            "VALUES (@usuario, @modelo, @creacion, @actualizacion, @estado)";
+            "INSERT INTO reservas (nombre_usuario, nombre_modelo, precio_reservado, fecha_creacion, fecha_ultima_actualizacion, estado) " +
+            "VALUES (@usuario, @modelo, @precio, @creacion, @actualizacion, @estado)";
         comando.Parameters.AddWithValue("@usuario", reserva.UsuarioQueReservo.Nombre);
         comando.Parameters.AddWithValue("@modelo", reserva.ModeloReservado.Nombre);
+        comando.Parameters.AddWithValue("@precio", reserva.PrecioReservado);
         comando.Parameters.AddWithValue("@creacion", reserva.FechaCreacion);
         comando.Parameters.AddWithValue("@actualizacion", reserva.FechaUltimaActualizacion);
         comando.Parameters.AddWithValue("@estado", reserva.Estado.ToString());
@@ -81,6 +82,7 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
                 Id = lector.GetInt32("id"),
                 UsuarioQueReservo = new Usuario { Nombre = lector.GetString("nombre_usuario") },
                 ModeloReservado = AdministradorDeModelos.LeerModelo(lector),
+                PrecioReservado = lector.GetDecimal("precio_reservado"),
                 FechaCreacion = lector.GetDateTime("fecha_creacion"),
                 FechaUltimaActualizacion = lector.GetDateTime("fecha_ultima_actualizacion"),
                 Estado = Enum.Parse<EstadoReserva>(lector.GetString("estado"))
