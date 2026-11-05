@@ -8,6 +8,7 @@ HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-comprobantes"));
 builder.Services.AddSingleton<GeneradorDeComprobantes>();
+builder.Services.AddHostedService<ConsumidorComprobantesHost>();
 
 IHost host = builder.Build();
 
