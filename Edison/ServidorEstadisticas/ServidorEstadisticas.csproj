@@ -17,4 +17,8 @@
       <PackageReference Include="Grpc.AspNetCore" Version="2.63.0" />
     </ItemGroup>
 
+    <ItemGroup>
+      <Protobuf Include="Protos\estadisticas.proto" GrpcServices="Server" />
+    </ItemGroup>
+
 </Project>
