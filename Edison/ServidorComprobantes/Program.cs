@@ -1,27 +1,11 @@
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Hosting;
 
-using CancellationTokenSource cts = new CancellationTokenSource();
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-Console.CancelKeyPress += (_, e) =>
-{
-    e.Cancel = true;
-    cts.Cancel();
-};
-
-using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, contexto =>
-{
-    contexto.Cancel = true;
-    cts.Cancel();
-});
+IHost host = builder.Build();
 
 Console.WriteLine("ServidorComprobantes iniciado. Presione Ctrl+C para cerrar.");
 
-try
-{
-    await Task.Delay(Timeout.Infinite, cts.Token);
-}
-catch (OperationCanceledException)
-{
-}
+await host.RunAsync();
 
 Console.WriteLine("ServidorComprobantes apagado.");
