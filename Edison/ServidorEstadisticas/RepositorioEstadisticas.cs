@@ -68,6 +68,25 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         return LeerEstadisticaModelo(lector);
     }
 
+    public async Task<EstadisticasGenerales> ObtenerGeneralesAsync()
+    {
+        await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
+        await using MySqlCommand comando = conexion.CreateCommand();
+        comando.CommandText = "SELECT * FROM estadisticas_modelo ORDER BY cantidad_ventas_acreditadas DESC";
+
+        await using MySqlDataReader lector = await comando.ExecuteReaderAsync();
+        List<EstadisticaModelo> ranking = new();
+        while (await lector.ReadAsync())
+            ranking.Add(LeerEstadisticaModelo(lector));
+
+        return new EstadisticasGenerales
+        {
+            CantidadTotalVentas = ranking.Sum(m => m.CantidadVentasAcreditadas),
+            FacturacionGeneral = ranking.Sum(m => m.TotalFacturado),
+            RankingModelos = ranking
+        };
+    }
+
     // Intenta registrar el evento como procesado. Devuelve false si ya estaba (evento duplicado,
     // por ejemplo si RabbitMQ lo reentregó), en cuyo caso no hay que aplicar su efecto de nuevo.
     private static async Task<bool> EsEventoNuevoAsync(
