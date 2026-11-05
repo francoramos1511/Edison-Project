@@ -103,6 +103,22 @@ listo antes de levantar el Servidor.
 hace falta inspeccionarlos: `docker compose exec mysql mysql -uedison -pedison edison`). Para arrancar de
 cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
 
+## Servicio de estadísticas comerciales (SEC1, SEC2)
+
+`estadisticas` (puerto 5002, base `edison_estadisticas`) escucha eventos de RabbitMQ y lleva contadores por
+modelo y generales. No necesita bind mount: todo lo que expone es a través de datos en MySQL (por ahora;
+`grpc-estadisticas` va a agregar la consulta en vivo). Detalle completo de diseño en
+`ServidorEstadisticas/README.md`.
+
+| Variable | Valor en compose |
+|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `mysql` / `3306` / `edison_estadisticas` / `edison` / `edison` |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `rabbitmq` / `5672` / `guest` / `guest` |
+
+A diferencia del Servidor (que usa `SettingsManager`/`App.config`), este servicio es ASP.NET Core y lee la
+configuración con `IConfiguration` (`appsettings.json`, pisable con variables de entorno) — mismo mecanismo
+que ya usa el Servidor principal desde `servidor-host-web`.
+
 ## Estado
 
 - [x] Dockerfiles de una sola etapa para Servidor y Cliente, sin multi-stage build
