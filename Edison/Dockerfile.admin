@@ -1,0 +1,13 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY ClienteAdmin/ClienteAdmin.csproj ClienteAdmin/
+RUN dotnet restore ClienteAdmin/ClienteAdmin.csproj
+
+COPY Common/ Common/
+COPY ClienteAdmin/ ClienteAdmin/
+RUN dotnet publish ClienteAdmin/ClienteAdmin.csproj -c Release -o /out
+
+WORKDIR /out
+ENTRYPOINT ["dotnet", "ClienteAdmin.dll"]

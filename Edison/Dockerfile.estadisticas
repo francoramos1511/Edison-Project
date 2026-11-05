@@ -1,0 +1,16 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY Mensajeria/Mensajeria.csproj Mensajeria/
+COPY ServidorEstadisticas/ServidorEstadisticas.csproj ServidorEstadisticas/
+RUN dotnet restore ServidorEstadisticas/ServidorEstadisticas.csproj
+
+COPY Common/ Common/
+COPY Mensajeria/ Mensajeria/
+COPY ServidorEstadisticas/ ServidorEstadisticas/
+RUN dotnet publish ServidorEstadisticas/ServidorEstadisticas.csproj -c Release -o /out
+
+WORKDIR /out
+EXPOSE 5002
+ENTRYPOINT ["dotnet", "ServidorEstadisticas.dll"]

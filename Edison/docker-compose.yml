@@ -43,6 +43,72 @@ services:
     stdin_open: true
     tty: true
 
+  pagos:
+    build:
+      context: .
+      dockerfile: Dockerfile.pagos
+    environment:
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_NAME: "edison_pagos"
+      DB_USER: "edison"
+      DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+    ports:
+      - "5001:5001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  estadisticas:
+    build:
+      context: .
+      dockerfile: Dockerfile.estadisticas
+    environment:
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_NAME: "edison_estadisticas"
+      DB_USER: "edison"
+      DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+    ports:
+      - "5002:5002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  comprobantes:
+    build:
+      context: .
+      dockerfile: Dockerfile.comprobantes
+    environment:
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  cliente-admin:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    depends_on:
+      - estadisticas
+    stdin_open: true
+    tty: true
+
   mysql:
     image: mysql:8.4
     environment:
