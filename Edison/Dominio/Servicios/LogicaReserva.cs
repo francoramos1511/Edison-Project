@@ -161,6 +161,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 throw new OperacionInvalidaException("La reserva fue rechazada, no es posible cancelarla.");
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva ya fue cancelada.");
+            if (reserva.Estado == EstadoReserva.Vendida)
+                throw new OperacionInvalidaException("La reserva ya tiene el pago acreditado, no es posible cancelarla.");
 
             EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Cancelada;
@@ -196,6 +198,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 throw new OperacionInvalidaException("La reserva ya fue rechazada.");
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
+            if (reserva.Estado == EstadoReserva.Vendida)
+                throw new OperacionInvalidaException("La reserva ya tiene el pago acreditado, no es posible rechazarla.");
 
             EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Rechazada;
