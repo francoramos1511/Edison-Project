@@ -49,7 +49,6 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
-builder.Services.AddHostedService<ApagadoPorConsola>();
 
 WebApplication app = builder.Build();
 

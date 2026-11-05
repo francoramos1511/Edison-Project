@@ -31,6 +31,7 @@ public class ServidorTcp(IConfiguration configuracion, AccionesMenu accionesMenu
         TcpListener listener = new TcpListener(ipServidor, puertoServidor);
         listener.Start(6);
         Console.WriteLine($"Servidor TCP escuchando en {ipServidor}:{puertoServidor}. Esperando a que se conecten clientes...");
+        Console.WriteLine("Presione Ctrl+C para cerrar el servidor de forma controlada (se desconectarán todos los clientes).");
 
         using (stoppingToken.Register(listener.Stop))
             await AceptarClientesAsync(listener);
