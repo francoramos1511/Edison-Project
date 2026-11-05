@@ -106,8 +106,8 @@ cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
 ## Servicio de estadísticas comerciales (SEC1, SEC2)
 
 `estadisticas` (puerto 5002, base `edison_estadisticas`) escucha eventos de RabbitMQ y lleva contadores por
-modelo y generales. No necesita bind mount: todo lo que expone es a través de datos en MySQL (por ahora;
-`grpc-estadisticas` va a agregar la consulta en vivo). Detalle completo de diseño en
+modelo y generales (SEC1, SEC2), y los expone por gRPC al cliente administrativo (CA1, CA2). No necesita
+bind mount: todo lo que persiste queda en MySQL. Detalle completo de diseño en
 `ServidorEstadisticas/README.md`.
 
 | Variable | Valor en compose |
@@ -117,6 +117,11 @@ modelo y generales. No necesita bind mount: todo lo que expone es a través de d
 
 Igual que el Servidor principal, este servicio es ASP.NET Core y lee la configuración con `IConfiguration`
 (`appsettings.json`, pisable con variables de entorno).
+
+**gRPC**: Kestrel está en `Http1AndHttp2`, así que el mismo puerto 5002 sirve `/health` (REST) y el servicio
+`EstadisticasGrpc` (h2c, sin TLS) — no hace falta exponer un puerto aparte en el compose. `ObtenerEstadisticasModelo`
+es streaming (CA1, consulta en vivo de un modelo); `ObtenerEstadisticasGenerales` es unaria con filtros
+opcionales (CA2).
 
 ## Estado
 
