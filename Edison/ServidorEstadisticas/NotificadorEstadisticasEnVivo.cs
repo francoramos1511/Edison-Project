@@ -30,4 +30,15 @@ public class NotificadorEstadisticasEnVivo
         if (suscriptores.TryGetValue(modelo, out ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>? porModelo))
             porModelo.TryRemove(id, out _);
     }
+
+    // Lo llama ConsumidorEstadisticas despues de persistir un cambio. Si nadie esta suscripto a
+    // ese modelo, no hace nada (no hay costo por tener estadisticas en vivo sin clientes mirando).
+    public void Publicar(string modelo, EstadisticaModelo estadistica)
+    {
+        if (!suscriptores.TryGetValue(modelo, out ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>? porModelo))
+            return;
+
+        foreach (ChannelWriter<EstadisticaModelo> writer in porModelo.Values)
+            writer.TryWrite(estadistica);
+    }
 }
