@@ -7,9 +7,15 @@ namespace ServidorComprobantes;
 public class GeneradorDeComprobantes(IConfiguration configuracion)
 {
     public const string ClaveCarpeta = "CarpetaComprobantesVenta";
+    public const string ClaveTiempoDeGeneracion = "TiempoDeGeneracionComprobante";
 
     public async Task GenerarAsync(ComprobanteVenta comprobante)
     {
+        // Generar un comprobante real podria demorar (PDF, firma, etc.); lo simulamos para que
+        // SC2 (escalar con --scale) tenga un efecto visible y medible al probarlo.
+        int segundosDeGeneracion = int.Parse(configuracion.LeerObligatoria(ClaveTiempoDeGeneracion));
+        await Task.Delay(TimeSpan.FromSeconds(segundosDeGeneracion));
+
         string carpeta = configuracion.LeerObligatoria(ClaveCarpeta);
         Directory.CreateDirectory(carpeta);
 
