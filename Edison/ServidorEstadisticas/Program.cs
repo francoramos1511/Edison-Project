@@ -18,9 +18,11 @@ builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<I
 builder.Services.AddSingleton<RepositorioEstadisticas>();
 builder.Services.AddSingleton<NotificadorEstadisticasEnVivo>();
 builder.Services.AddHostedService<ConsumidorEstadisticasHost>();
+builder.Services.AddGrpc();
 
 WebApplication app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok", servicio = "estadisticas" }));
+app.MapGrpcService<EstadisticasGrpcService>();
 
 await app.RunAsync();
