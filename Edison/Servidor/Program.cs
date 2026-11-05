@@ -47,8 +47,9 @@ builder.Services.AddSingleton(sp =>
     return logicaReserva;
 });
 
-// Una sola conexión a RabbitMQ para todo el Servidor.
+// Una sola conexión a RabbitMQ para todo el Servidor, y el publicador de eventos que la usa.
 builder.Services.AddSingleton<ConexionRabbitMQ>();
+builder.Services.AddSingleton<PublicadorEventos>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
