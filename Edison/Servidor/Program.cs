@@ -47,6 +47,9 @@ builder.Services.AddSingleton(sp =>
     return logicaReserva;
 });
 
+// Una sola conexión a RabbitMQ para todo el Servidor.
+builder.Services.AddSingleton<ConexionRabbitMQ>();
+
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
 
