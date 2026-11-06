@@ -31,7 +31,14 @@ while (continuar)
 
         case "2":
             FiltroGeneralesRequest filtro = PedirFiltrosGenerales();
-            // TODO: llamar a ObtenerEstadisticasGenerales (se completa en el proximo commit)
+            EstadisticasGeneralesResponse generales = await cliente.ObtenerEstadisticasGeneralesAsync(filtro);
+
+            Console.WriteLine();
+            Console.WriteLine($"Ventas totales: {generales.CantidadTotalVentas}");
+            Console.WriteLine($"Facturacion general: {generales.FacturacionGeneral:F2}");
+            Console.WriteLine("Ranking de modelos:");
+            foreach (EstadisticaModeloResponse modelo in generales.RankingModelos)
+                ImprimirEstadisticaModelo(modelo);
             break;
 
         case "3":
@@ -42,6 +49,13 @@ while (continuar)
             Console.WriteLine("Opcion invalida.");
             break;
     }
+}
+
+static void ImprimirEstadisticaModelo(EstadisticaModeloResponse estadistica)
+{
+    Console.WriteLine(
+        $"  {estadistica.Modelo,-25} reservas: {estadistica.CantidadReservasConfirmadas,-6} " +
+        $"ventas: {estadistica.CantidadVentasAcreditadas,-6} facturado: {estadistica.TotalFacturado:F2}");
 }
 
 // CA2: los dos filtros son opcionales. Si se dejan vacios, no se setean en el mensaje proto3 y el
