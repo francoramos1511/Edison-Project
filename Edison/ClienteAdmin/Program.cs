@@ -30,7 +30,8 @@ while (continuar)
             break;
 
         case "2":
-            // TODO: CA2 (se completa en un proximo commit)
+            FiltroGeneralesRequest filtro = PedirFiltrosGenerales();
+            // TODO: llamar a ObtenerEstadisticasGenerales (se completa en el proximo commit)
             break;
 
         case "3":
@@ -41,4 +42,23 @@ while (continuar)
             Console.WriteLine("Opcion invalida.");
             break;
     }
+}
+
+// CA2: los dos filtros son opcionales. Si se dejan vacios, no se setean en el mensaje proto3 y el
+// servidor los trata como ausentes (HasModeloContiene/HasMinimoVentas en false).
+static FiltroGeneralesRequest PedirFiltrosGenerales()
+{
+    FiltroGeneralesRequest filtro = new FiltroGeneralesRequest();
+
+    Console.Write("Filtrar por texto que contenga el modelo (vacio = sin filtro): ");
+    string? modeloContiene = Console.ReadLine();
+    if (!string.IsNullOrWhiteSpace(modeloContiene))
+        filtro.ModeloContiene = modeloContiene;
+
+    Console.Write("Filtrar por minimo de ventas acreditadas (vacio = sin filtro): ");
+    string? minimoVentasTexto = Console.ReadLine();
+    if (int.TryParse(minimoVentasTexto, out int minimoVentas))
+        filtro.MinimoVentas = minimoVentas;
+
+    return filtro;
 }
