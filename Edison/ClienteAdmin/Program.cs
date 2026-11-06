@@ -58,19 +58,30 @@ while (continuar)
                 {
                     // El usuario presiono Enter: se cancela el stream y se vuelve al menu.
                 }
+                catch (RpcException ex)
+                {
+                    Console.WriteLine($"Error de comunicacion con el servidor: {ex.Status.Detail}");
+                }
             }
             break;
 
         case "2":
             FiltroGeneralesRequest filtro = PedirFiltrosGenerales();
-            EstadisticasGeneralesResponse generales = await cliente.ObtenerEstadisticasGeneralesAsync(filtro);
+            try
+            {
+                EstadisticasGeneralesResponse generales = await cliente.ObtenerEstadisticasGeneralesAsync(filtro);
 
-            Console.WriteLine();
-            Console.WriteLine($"Ventas totales: {generales.CantidadTotalVentas}");
-            Console.WriteLine($"Facturacion general: {generales.FacturacionGeneral:F2}");
-            Console.WriteLine("Ranking de modelos:");
-            foreach (EstadisticaModeloResponse modelo in generales.RankingModelos)
-                ImprimirEstadisticaModelo(modelo);
+                Console.WriteLine();
+                Console.WriteLine($"Ventas totales: {generales.CantidadTotalVentas}");
+                Console.WriteLine($"Facturacion general: {generales.FacturacionGeneral:F2}");
+                Console.WriteLine("Ranking de modelos:");
+                foreach (EstadisticaModeloResponse modelo in generales.RankingModelos)
+                    ImprimirEstadisticaModelo(modelo);
+            }
+            catch (RpcException ex)
+            {
+                Console.WriteLine($"Error de comunicacion con el servidor: {ex.Status.Detail}");
+            }
             break;
 
         case "3":
