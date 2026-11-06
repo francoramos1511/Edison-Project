@@ -35,12 +35,29 @@ while (continuar)
                 break;
             }
 
-            using (AsyncServerStreamingCall<EstadisticaModeloResponse> llamada =
-                   cliente.ObtenerEstadisticasModelo(new ModeloRequest { Modelo = modeloConsulta }))
+            using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                Console.WriteLine($"Mostrando estadisticas en vivo de \"{modeloConsulta}\".");
-                await foreach (EstadisticaModeloResponse actualizacion in llamada.ResponseStream.ReadAllAsync())
-                    ImprimirEstadisticaModelo(actualizacion);
+                _ = Task.Run(() =>
+                {
+                    Console.ReadLine();
+                    cts.Cancel();
+                });
+
+                try
+                {
+                    using AsyncServerStreamingCall<EstadisticaModeloResponse> llamada =
+                        cliente.ObtenerEstadisticasModelo(new ModeloRequest { Modelo = modeloConsulta },
+                            cancellationToken: cts.Token);
+
+                    Console.WriteLine(
+                        $"Mostrando estadisticas en vivo de \"{modeloConsulta}\". Presione Enter para volver al menu.");
+                    await foreach (EstadisticaModeloResponse actualizacion in llamada.ResponseStream.ReadAllAsync(cts.Token))
+                        ImprimirEstadisticaModelo(actualizacion);
+                }
+                catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled)
+                {
+                    // El usuario presiono Enter: se cancela el stream y se vuelve al menu.
+                }
             }
             break;
 
