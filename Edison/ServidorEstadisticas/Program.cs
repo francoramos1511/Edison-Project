@@ -6,11 +6,13 @@ using ServidorEstadisticas;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 IConfiguration configuracion = builder.Configuration;
 
-// gRPC necesita HTTP/2; sin esto el endpoint queda en HTTP/1 solamente y las llamadas gRPC fallan.
-// Http1AndHttp2 permite que /health (HTTP/1.1) y el servicio gRPC convivan en el mismo puerto.
+// gRPC necesita HTTP/2. Sin TLS no hay negociacion ALPN, asi que con Http1AndHttp2 Kestrel cae a
+// HTTP/1.1 solamente y las llamadas gRPC fallan con HTTP_1_1_REQUIRED. Por eso el endpoint es Http2
+// puro (h2c, prior knowledge), que es justo lo que usa GrpcChannel con una URL http://.
+// /health sigue disponible, pero solo por HTTP/2 (ej: curl --http2-prior-knowledge).
 builder.WebHost.ConfigureKestrel(opciones =>
 {
-    opciones.ConfigureEndpointDefaults(endpoint => endpoint.Protocols = HttpProtocols.Http1AndHttp2);
+    opciones.ConfigureEndpointDefaults(endpoint => endpoint.Protocols = HttpProtocols.Http2);
 });
 
 builder.Services.AddSingleton(new FabricaDeConexiones(configuracion.LeerObligatoria));

@@ -24,6 +24,11 @@ while (continuar)
     Console.Write("Opcion: ");
     string? opcion = Console.ReadLine();
 
+    // null = fin de stdin (Ctrl+D, o contenedor sin stdin): no hay mas entrada posible, asi que se sale
+    // en vez de quedar en un loop infinito de "Opcion invalida".
+    if (opcion is null)
+        break;
+
     switch (opcion)
     {
         case "1":
@@ -37,7 +42,7 @@ while (continuar)
 
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                _ = Task.Run(() =>
+                Task esperarEnter = Task.Run(() =>
                 {
                     Console.ReadLine();
                     cts.Cancel();
@@ -62,6 +67,14 @@ while (continuar)
                 {
                     Console.WriteLine($"Error de comunicacion con el servidor: {ex.Status.Detail}");
                 }
+
+                // Si el stream termino por otro motivo (error, o el servidor lo cerro), esperarEnter
+                // sigue bloqueada en Console.ReadLine(). Hay que esperarla antes de volver al menu: si
+                // no, se queda con la proxima linea que escriba el usuario y llama a Cancel sobre un
+                // CTS ya liberado. Asi nunca hay dos lecturas de Console.In a la vez.
+                if (!esperarEnter.IsCompleted)
+                    Console.WriteLine("El stream se cerro. Presione Enter para volver al menu.");
+                await esperarEnter;
             }
             break;
 

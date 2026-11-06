@@ -118,8 +118,9 @@ bind mount: todo lo que persiste queda en MySQL. Detalle completo de diseño en
 Igual que el Servidor principal, este servicio es ASP.NET Core y lee la configuración con `IConfiguration`
 (`appsettings.json`, pisable con variables de entorno).
 
-**gRPC**: Kestrel está en `Http1AndHttp2`, así que el mismo puerto 5002 sirve `/health` (REST) y el servicio
-`EstadisticasGrpc` (h2c, sin TLS) — no hace falta exponer un puerto aparte en el compose. `ObtenerEstadisticasModelo`
+**gRPC**: Kestrel está en `Http2` (h2c, sin TLS) en el puerto 5002, que sirve el servicio `EstadisticasGrpc`
+y también `/health` (solo por HTTP/2: `curl --http2-prior-knowledge`). No se usa `Http1AndHttp2` porque sin
+TLS Kestrel lo reduce a HTTP/1.1 y gRPC deja de funcionar. `ObtenerEstadisticasModelo`
 es streaming (CA1, consulta en vivo de un modelo); `ObtenerEstadisticasGenerales` es unaria con filtros
 opcionales (CA2).
 
