@@ -7,6 +7,7 @@ RUN dotnet restore ClienteAdmin/ClienteAdmin.csproj
 
 COPY Common/ Common/
 COPY ClienteAdmin/ ClienteAdmin/
+COPY ServidorEstadisticas/Protos/estadisticas.proto ServidorEstadisticas/Protos/estadisticas.proto
 RUN dotnet publish ClienteAdmin/ClienteAdmin.csproj -c Release -o /out
 
 WORKDIR /out
