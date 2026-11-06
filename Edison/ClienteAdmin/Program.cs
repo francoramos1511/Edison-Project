@@ -38,7 +38,9 @@ while (continuar)
             using (AsyncServerStreamingCall<EstadisticaModeloResponse> llamada =
                    cliente.ObtenerEstadisticasModelo(new ModeloRequest { Modelo = modeloConsulta }))
             {
-                // TODO: leer el stream (se completa en el proximo commit)
+                Console.WriteLine($"Mostrando estadisticas en vivo de \"{modeloConsulta}\".");
+                await foreach (EstadisticaModeloResponse actualizacion in llamada.ResponseStream.ReadAllAsync())
+                    ImprimirEstadisticaModelo(actualizacion);
             }
             break;
 
