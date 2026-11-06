@@ -1,4 +1,5 @@
 using ClienteAdmin;
+using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 using ServidorEstadisticas.Grpc;
@@ -26,7 +27,19 @@ while (continuar)
     switch (opcion)
     {
         case "1":
-            // TODO: CA1 (se completa en un proximo commit)
+            Console.Write("Modelo a consultar: ");
+            string? modeloConsulta = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(modeloConsulta))
+            {
+                Console.WriteLine("Debe ingresar un modelo.");
+                break;
+            }
+
+            using (AsyncServerStreamingCall<EstadisticaModeloResponse> llamada =
+                   cliente.ObtenerEstadisticasModelo(new ModeloRequest { Modelo = modeloConsulta }))
+            {
+                // TODO: leer el stream (se completa en el proximo commit)
+            }
             break;
 
         case "2":
