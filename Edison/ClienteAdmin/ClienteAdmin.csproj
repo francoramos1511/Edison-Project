@@ -21,4 +21,8 @@
       <Protobuf Include="..\ServidorEstadisticas\Protos\estadisticas.proto" GrpcServices="Client" Link="Protos\estadisticas.proto" />
     </ItemGroup>
 
+    <ItemGroup>
+      <None Update="appsettings.json" CopyToOutputDirectory="Always" />
+    </ItemGroup>
+
 </Project>
