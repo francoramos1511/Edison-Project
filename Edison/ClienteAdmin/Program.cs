@@ -33,7 +33,7 @@ while (continuar)
     {
         case "1":
             Console.Write("Modelo a consultar: ");
-            string? modeloConsulta = Console.ReadLine();
+            string? modeloConsulta = Console.ReadLine()?.Trim();
             if (string.IsNullOrWhiteSpace(modeloConsulta))
             {
                 Console.WriteLine("Debe ingresar un modelo.");

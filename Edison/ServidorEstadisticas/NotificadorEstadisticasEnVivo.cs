@@ -9,7 +9,11 @@ namespace ServidorEstadisticas;
 // singleton en el contenedor de DI, asi que es compartido por todas las conexiones del proceso.
 public class NotificadorEstadisticasEnVivo
 {
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>> suscriptores = new();
+    // Sin distinguir mayusculas: el snapshot inicial sale de MySQL (WHERE modelo = @modelo, que con la
+    // collation por defecto no distingue mayusculas), asi que la suscripcion en vivo tiene que matchear
+    // igual. Si no, "corolla" recibe el snapshot de "Corolla" pero nunca sus actualizaciones.
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>> suscriptores =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public (Guid Id, ChannelReader<EstadisticaModelo> Lector) Suscribirse(string modelo)
     {
