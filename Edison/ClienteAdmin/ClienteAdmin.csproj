@@ -15,6 +15,9 @@
       <PackageReference Include="Grpc.Net.Client" Version="2.63.0" />
       <PackageReference Include="Google.Protobuf" Version="3.28.3" />
       <PackageReference Include="Grpc.Tools" Version="2.63.0" PrivateAssets="All" />
+      <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+      <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.0" />
+      <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="8.0.0" />
     </ItemGroup>
 
     <ItemGroup>
