@@ -17,4 +17,8 @@
       <PackageReference Include="Grpc.Tools" Version="2.63.0" PrivateAssets="All" />
     </ItemGroup>
 
+    <ItemGroup>
+      <Protobuf Include="..\ServidorEstadisticas\Protos\estadisticas.proto" GrpcServices="Client" Link="Protos\estadisticas.proto" />
+    </ItemGroup>
+
 </Project>
