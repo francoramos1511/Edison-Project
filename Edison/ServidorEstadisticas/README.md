@@ -46,8 +46,10 @@ mitad de camino, no queda un estado a medio aplicar.
 ## Contrato gRPC (CA1, CA2)
 
 Definido en `Protos/estadisticas.proto`, servicio `EstadisticasGrpc`. Kestrel está configurado en
-`Http1AndHttp2` (`Program.cs`) para que gRPC y el `/health` REST convivan en el mismo puerto 5002, sin TLS
-(h2c) — necesario porque gRPC solo corre sobre HTTP/2.
+`Http2` (`Program.cs`) en el puerto 5002, sin TLS (h2c con *prior knowledge*), porque gRPC solo corre sobre
+HTTP/2. No se usa `Http1AndHttp2`: sin TLS no hay negociación ALPN y Kestrel baja ese endpoint a HTTP/1.1
+solamente, con lo que las llamadas gRPC fallan con `HTTP_1_1_REQUIRED`. El `/health` sigue respondiendo,
+pero también por HTTP/2 (`curl --http2-prior-knowledge http://localhost:5002/health`).
 
 - **`ObtenerEstadisticasModelo(ModeloRequest) returns (stream EstadisticaModeloResponse)`** — CA1, la
   consulta en vivo de un modelo puntual. Manda primero un snapshot con el estado actual (en cero si el

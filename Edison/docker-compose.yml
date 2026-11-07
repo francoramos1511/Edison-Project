@@ -107,6 +107,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.admin
+    environment:
+      EstadisticasGrpcUrl: "http://estadisticas:5002"
     depends_on:
       - estadisticas
     stdin_open: true
