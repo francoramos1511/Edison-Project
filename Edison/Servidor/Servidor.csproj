@@ -8,17 +8,18 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Common\Common.csproj" />
-      <ProjectReference Include="..\Dominio\Dominio.csproj" />
-      <ProjectReference Include="..\Mensajeria\Mensajeria.csproj" />
+        <ProjectReference Include="..\Common\Common.csproj"/>
+        <ProjectReference Include="..\Dominio\Dominio.csproj"/>
+        <ProjectReference Include="..\Mensajeria\Mensajeria.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
+        <PackageReference Include="RabbitMQ.Client" Version="7.2.2"/>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.11"/>
     </ItemGroup>
 
     <ItemGroup>
-      <None Include="Imagenes de prueba\**" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Imagenes de prueba\**" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
 </Project>

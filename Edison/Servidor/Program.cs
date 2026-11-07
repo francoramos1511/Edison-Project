@@ -1,8 +1,11 @@
+using System.Text;
 using Common;
 using Dominio.Administradores;
 using Dominio.Database;
 using Dominio.Servicios;
 using Mensajeria;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Servidor;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -52,10 +55,25 @@ builder.Services.AddSingleton<NotificadorEventos>();
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
 
+SymmetricSecurityKey claveJwt = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
+builder.Services.AddSingleton(claveJwt);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opciones => opciones.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = false,
+        ValidateAudience = false,
+        IssuerSigningKey = claveJwt
+    });
+builder.Services.AddAuthorization();
+
 WebApplication app = builder.Build();
 
 app.Services.GetRequiredService<NotificadorEventos>();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
+app.MapApiWeb();
 
 await app.RunAsync();
