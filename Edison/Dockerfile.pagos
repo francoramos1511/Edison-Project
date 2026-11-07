@@ -3,11 +3,13 @@ WORKDIR /src
 
 COPY Common/Common.csproj Common/
 COPY Mensajeria/Mensajeria.csproj Mensajeria/
+COPY Dominio/Dominio.csproj Dominio/
 COPY ServidorPagos/ServidorPagos.csproj ServidorPagos/
 RUN dotnet restore ServidorPagos/ServidorPagos.csproj
 
 COPY Common/ Common/
 COPY Mensajeria/ Mensajeria/
+COPY Dominio/ Dominio/
 COPY ServidorPagos/ ServidorPagos/
 RUN dotnet publish ServidorPagos/ServidorPagos.csproj -c Release -o /out
 

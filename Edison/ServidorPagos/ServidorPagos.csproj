@@ -8,12 +8,13 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Common\Common.csproj" />
-      <ProjectReference Include="..\Mensajeria\Mensajeria.csproj" />
+        <ProjectReference Include="..\Common\Common.csproj"/>
+        <ProjectReference Include="..\Mensajeria\Mensajeria.csproj"/>
+        <ProjectReference Include="..\Dominio\Dominio.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="Database\" />
+        <Folder Include="Database\"/>
     </ItemGroup>
 
 </Project>
