@@ -1,0 +1,598 @@
+{
+  "info": {
+    "name": "Edison",
+    "description": "Requests de los servicios de Edison. Variables de la colección: URLs (las de docker compose), usuario de los datos de prueba (opción 99 del cliente) y los valores que se guardan solos (token, idPago).\n\nCorriendo la colección entera en orden, la reserva {{idReserva}} tiene que estar Confirmada y sin pagos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Cliente web",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/login",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{usuario}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login con contraseña incorrecta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/login",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{usuario}}\",\n  \"contrasena\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Catálogo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/modelos",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "modelos"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Mis reservas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/reservas",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservas"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Mis reservas sin token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/reservas",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservas"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Pagar reserva",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/reservas/{{idReserva}}/pagos",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservas",
+                "{{idReserva}}",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Mis pagos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/pagos",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pagos",
+      "item": [
+        {
+          "name": "Registrar pago",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idReserva\": {{idReserva}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rechazar pago",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos/{{idPago}}/procesar",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos",
+                "{{idPago}}",
+                "procesar"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acreditar\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registrar otro pago tras el rechazo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idReserva\": {{idReserva}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Acreditar pago",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos/{{idPago}}/procesar",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos",
+                "{{idPago}}",
+                "procesar"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acreditar\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registrar pago de una reserva ya paga",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idReserva\": {{idReserva}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Consultar pago",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos/{{idPago}}",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos",
+                "{{idPago}}"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Pagos de una reserva",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos?idReserva={{idReserva}}",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos?idReserva={{idReserva}}"
+              ],
+              "query": [
+                {
+                  "key": "idReserva",
+                  "value": "{{idReserva}}"
+                },
+                {
+                  "key": "usuario",
+                  "value": "{{usuario}}"
+                }
+              ],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Todos los pagos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{pagosUrl}}/api/pagos",
+              "protocol": "",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            }
+          }
+        },
+        {
+          "name": "Simular webhook firmado al Servidor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/webhooks/pagos",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "webhooks",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"IdPago\":{{idPago}},\"IdReserva\":{{idReserva}},\"Monto\":15000.00,\"Fecha\":\"2026-11-06T13:24:31\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "servidorUrl",
+      "value": "http://localhost:5000",
+      "type": "default"
+    },
+    {
+      "key": "pagosUrl",
+      "value": "http://localhost:5001",
+      "type": "default"
+    },
+    {
+      "key": "usuario",
+      "value": "AliceRabbit",
+      "type": "default"
+    },
+    {
+      "key": "contrasena",
+      "value": "3PowderedDelta",
+      "type": "default"
+    },
+    {
+      "key": "idReserva",
+      "value": "1",
+      "type": "default"
+    },
+    {
+      "key": "idPago",
+      "value": "1",
+      "type": "default"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "default"
+    },
+    {
+      "key": "webhookSecreto",
+      "value": "edison-secreto-webhook-pagos",
+      "type": "default"
+    }
+  ]
+}
