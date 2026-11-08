@@ -57,6 +57,8 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: "guest"
       RABBITMQ_PASSWORD: "guest"
+      WebhookPagosHabilitado: "true"
+      WebhookPagosUrl: "http://servidor:5000/api/webhooks/pagos"
     ports:
       - "5001:5001"
     depends_on:

@@ -24,7 +24,9 @@ api.MapPost("/", async (SolicitudPago solicitud, RepositorioPagos repositorio) =
         : Results.Problem("La reserva no existe, no está confirmada o ya tiene un pago acreditado.",
             statusCode: StatusCodes.Status409Conflict));
 
-api.MapPost("/{id:int}/procesar", async (int id, SolicitudProcesamiento solicitud, RepositorioPagos repositorio) =>
+api.MapPost("/{id:int}/procesar", async (int id, SolicitudProcesamiento solicitud, RepositorioPagos repositorio,
+    NotificadorWebhookPagos notificador) =>
+
 {
     Pago? pago = await repositorio.ObtenerPagoAsync(id);
     if (pago == null)
@@ -32,7 +34,10 @@ api.MapPost("/{id:int}/procesar", async (int id, SolicitudProcesamiento solicitu
     if (pago.Estado != EstadoPago.Pendiente)
         return Results.Problem("El pago ya fue procesado.", statusCode: StatusCodes.Status409Conflict);
 
-    return Results.Ok(await repositorio.ProcesarPagoAsync(id, solicitud.Acreditar));
+    Pago procesado = await repositorio.ProcesarPagoAsync(id, solicitud.Acreditar);
+    if (procesado.Estado == EstadoPago.Acreditado)
+        notificador.NotificarAsync(procesado);
+    return Results.Ok(procesado);
 });
 
 api.MapGet("/{id:int}", async (int id, RepositorioPagos repositorio) =>
