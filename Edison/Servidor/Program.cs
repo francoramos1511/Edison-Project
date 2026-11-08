@@ -51,11 +51,13 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-servidor"));
 builder.Services.AddSingleton<PublicadorEventos>();
 builder.Services.AddSingleton<NotificadorEventos>();
+builder.Services.AddSingleton<NotificadorCatalogo>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
 
-SymmetricSecurityKey claveJwt = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
+SymmetricSecurityKey claveJwt =
+    new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
 builder.Services.AddSingleton(claveJwt);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(opciones => opciones.TokenValidationParameters = new TokenValidationParameters
@@ -72,8 +74,18 @@ app.Services.GetRequiredService<NotificadorEventos>();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseWebSockets();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapApiWeb();
 
 await app.RunAsync();
+
+app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notificador) =>
+{
+    if (!contexto.WebSockets.IsWebSocketRequest)
+        return Results.BadRequest();
+
+    await notificador.AtenderAsync(await contexto.WebSockets.AcceptWebSocketAsync(), contexto.RequestAborted);
+    return Results.Empty;
+});
