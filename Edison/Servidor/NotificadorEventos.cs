@@ -8,11 +8,15 @@ public class NotificadorEventos
 {
     private readonly PublicadorEventos publicador;
     private readonly LogicaModelo logicaModelo;
+    private readonly NotificadorCatalogo notificadorCatalogo;
 
-    public NotificadorEventos(PublicadorEventos publicador, LogicaReserva logicaReserva, LogicaModelo logicaModelo)
+    public NotificadorEventos(PublicadorEventos publicador, LogicaReserva logicaReserva, LogicaModelo logicaModelo,
+        NotificadorCatalogo notificadorCatalogo)
+
     {
         this.publicador = publicador;
         this.logicaModelo = logicaModelo;
+        this.notificadorCatalogo = notificadorCatalogo;
 
         logicaReserva.EstadoReservaCambiado += (reserva, estado) => _ = NotificarReservaAsync(reserva, estado);
         logicaModelo.ModeloCambiado += (modelo, eliminado) => _ = NotificarModeloAsync(modelo, eliminado);
@@ -74,6 +78,9 @@ public class NotificadorEventos
 
     private async Task PublicarAsync(string routingKey, EventoBase evento)
     {
+        if (evento is VehiculoModificado vehiculo)
+            await notificadorCatalogo.PublicarAsync(vehiculo);
+
         try
         {
             await publicador.PublicarAsync(routingKey, evento);

@@ -1,8 +1,11 @@
+using System.Text;
 using Common;
 using Dominio.Administradores;
 using Dominio.Database;
 using Dominio.Servicios;
 using Mensajeria;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Servidor;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -48,14 +51,44 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-servidor"));
 builder.Services.AddSingleton<PublicadorEventos>();
 builder.Services.AddSingleton<NotificadorEventos>();
+builder.Services.AddSingleton<NotificadorCatalogo>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
+
+SymmetricSecurityKey claveJwt =
+    new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
+builder.Services.AddSingleton(claveJwt);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opciones => opciones.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = false,
+        ValidateAudience = false,
+        IssuerSigningKey = claveJwt
+    });
+builder.Services.AddAuthorization();
 
 WebApplication app = builder.Build();
 
 app.Services.GetRequiredService<NotificadorEventos>();
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseWebSockets();
+app.UseWebSockets();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
+app.MapApiWeb();
 
 await app.RunAsync();
+
+app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notificador) =>
+{
+    if (!contexto.WebSockets.IsWebSocketRequest)
+        return Results.BadRequest();
+
+    await notificador.AtenderAsync(await contexto.WebSockets.AcceptWebSocketAsync(), contexto.RequestAborted);
+    return Results.Empty;
+});

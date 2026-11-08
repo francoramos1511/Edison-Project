@@ -8,6 +8,7 @@ services:
       PuertoServidor: "6669"
       TiempoDeEsperaDeReserva: "5"
       CarpetaComprobantes: "/out/Comprobantes"
+      PagosUrl: "http://pagos:5001"
       DB_HOST: "mysql"
       DB_PORT: "3306"
       DB_NAME: "edison"
