@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY Common/Common.csproj Common/
@@ -11,8 +11,11 @@ COPY Common/ Common/
 COPY Mensajeria/ Mensajeria/
 COPY Dominio/ Dominio/
 COPY ServidorEstadisticas/ ServidorEstadisticas/
-RUN dotnet publish ServidorEstadisticas/ServidorEstadisticas.csproj -c Release -o /out
+RUN dotnet publish ServidorEstadisticas/ServidorEstadisticas.csproj -c Release -o /app
 
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /out
+COPY --from=build /app .
+
 EXPOSE 5002
 ENTRYPOINT ["dotnet", "ServidorEstadisticas.dll"]
