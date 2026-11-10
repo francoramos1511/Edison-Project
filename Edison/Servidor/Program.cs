@@ -76,8 +76,6 @@ app.Services.GetRequiredService<NotificadorEventos>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseWebSockets();
-app.UseDefaultFiles();
-app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapApiWeb();

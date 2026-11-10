@@ -1,0 +1,16 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY ClienteWebPagos/ClienteWebPagos.csproj ClienteWebPagos/
+RUN dotnet restore ClienteWebPagos/ClienteWebPagos.csproj
+
+COPY Common/ Common/
+COPY ClienteWebPagos/ ClienteWebPagos/
+RUN dotnet publish ClienteWebPagos/ClienteWebPagos.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+WORKDIR /out
+COPY --from=build /app .
+
+ENTRYPOINT ["dotnet", "ClienteWebPagos.dll"]

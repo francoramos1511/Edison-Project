@@ -120,6 +120,17 @@ services:
     stdin_open: true
     tty: true
 
+  cliente-pagos:
+    build:
+      context: .
+      dockerfile: Dockerfile.clientepagos
+    environment:
+      ServidorUrl: "http://servidor:5000"
+    depends_on:
+      - servidor
+    stdin_open: true
+    tty: true
+
   mysql:
     image: mysql:8.4
     environment:
