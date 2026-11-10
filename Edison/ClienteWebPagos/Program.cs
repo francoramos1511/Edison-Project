@@ -62,7 +62,7 @@ while (continuar)
                 break;
 
             case "7":
-                Console.WriteLine("Opcion no implementada todavia.");
+                await MostrarPagosAsync(cliente);
                 break;
 
             case "8":
@@ -260,6 +260,30 @@ static async Task PagarReservaAsync(HttpClient cliente)
             respuesta.EnsureSuccessStatusCode();
             break;
     }
+}
+
+static async Task MostrarPagosAsync(HttpClient cliente)
+{
+    if (!HaySesion(cliente))
+        return;
+
+    using HttpResponseMessage respuesta = await cliente.GetAsync("/api/pagos");
+    if (SesionVencida(cliente, respuesta))
+        return;
+
+    respuesta.EnsureSuccessStatusCode();
+    List<PagoUsuario> pagos = await respuesta.Content.ReadFromJsonAsync<List<PagoUsuario>>() ?? [];
+
+    if (pagos.Count == 0)
+    {
+        Console.WriteLine("No tiene pagos.");
+        return;
+    }
+
+    Console.WriteLine($"{"#",-6} {"Reserva",-8} {"Monto",12} {"Estado",-12} {"Fecha",-19}");
+    foreach (PagoUsuario pago in pagos)
+        Console.WriteLine(
+            $"{pago.Id,-6} {pago.IdReserva,-8} {pago.Monto,12:F2} {pago.Estado,-12} {pago.Fecha:yyyy-MM-dd HH:mm:ss}");
 }
 
 static bool HaySesion(HttpClient cliente)
