@@ -54,7 +54,13 @@ while (continuar)
                 break;
 
             case "5":
+                await MostrarReservasAsync(cliente);
+                break;
+
             case "6":
+                await PagarReservaAsync(cliente);
+                break;
+
             case "7":
                 Console.WriteLine("Opcion no implementada todavia.");
                 break;
@@ -195,6 +201,92 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
     }
 }
 
+static async Task MostrarReservasAsync(HttpClient cliente)
+{
+    if (!HaySesion(cliente))
+        return;
+
+    using HttpResponseMessage respuesta = await cliente.GetAsync("/api/reservas");
+    if (SesionVencida(cliente, respuesta))
+        return;
+
+    respuesta.EnsureSuccessStatusCode();
+    List<ReservaUsuario> reservas = await respuesta.Content.ReadFromJsonAsync<List<ReservaUsuario>>() ?? [];
+
+    if (reservas.Count == 0)
+    {
+        Console.WriteLine("No tiene reservas.");
+        return;
+    }
+
+    Console.WriteLine($"{"#",-6} {"Modelo",-30} {"Precio",12} {"Estado",-12}");
+    foreach (ReservaUsuario reserva in reservas)
+        Console.WriteLine($"{reserva.Id,-6} {reserva.Modelo,-30} {reserva.Precio,12:F2} {reserva.Estado,-12}");
+}
+
+static async Task PagarReservaAsync(HttpClient cliente)
+{
+    if (!HaySesion(cliente))
+        return;
+
+    Console.Write("Numero de reserva a pagar: ");
+    if (!int.TryParse(Console.ReadLine(), out int idReserva))
+    {
+        Console.WriteLine("Debe ingresar un numero de reserva.");
+        return;
+    }
+
+    using HttpResponseMessage respuesta = await cliente.PostAsync($"/api/reservas/{idReserva}/pagos", null);
+    if (SesionVencida(cliente, respuesta))
+        return;
+
+    switch (respuesta.StatusCode)
+    {
+        case HttpStatusCode.Created:
+            PagoUsuario pago = (await respuesta.Content.ReadFromJsonAsync<PagoUsuario>())!;
+            Console.WriteLine($"Pago #{pago.Id} solicitado por {pago.Monto:F2}. Queda {pago.Estado} hasta que se procese.");
+            break;
+
+        case HttpStatusCode.NotFound:
+            Console.WriteLine("No tiene una reserva con ese numero.");
+            break;
+
+        case HttpStatusCode.Conflict:
+            Problema? problema = await respuesta.Content.ReadFromJsonAsync<Problema>();
+            Console.WriteLine($"No se pudo solicitar el pago: {problema?.Detail}");
+            break;
+
+        default:
+            respuesta.EnsureSuccessStatusCode();
+            break;
+    }
+}
+
+static bool HaySesion(HttpClient cliente)
+{
+    if (cliente.DefaultRequestHeaders.Authorization is not null)
+        return true;
+
+    Console.WriteLine("Primero debe iniciar sesion (opcion 1).");
+    return false;
+}
+
+static bool SesionVencida(HttpClient cliente, HttpResponseMessage respuesta)
+{
+    if (respuesta.StatusCode != HttpStatusCode.Unauthorized)
+        return false;
+
+    cliente.DefaultRequestHeaders.Authorization = null;
+    Console.WriteLine("La sesion vencio. Inicie sesion de nuevo (opcion 1).");
+    return true;
+}
+
 record RespuestaLogin(string Token);
+
+record ReservaUsuario(int Id, string Modelo, decimal Precio, string Estado);
+
+record PagoUsuario(int Id, int IdReserva, decimal Monto, string Estado, DateTime Fecha);
+
+record Problema(string? Detail);
 
 record ModeloCatalogo(string Modelo, decimal Precio, int UnidadesDisponibles);
