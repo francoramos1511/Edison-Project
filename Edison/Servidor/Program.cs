@@ -80,6 +80,7 @@ app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapApiWeb();
+app.MapWebhookPagos();
 
 app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notificador) =>
 {
