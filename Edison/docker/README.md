@@ -12,14 +12,24 @@ aparte: `docker compose run --rm cliente`.
 > El cliente se conecta al servidor por el nombre del servicio (`IpServidor: servidor`): `SettingsManager`
 > lee la variable de entorno y `Cliente.cs` acepta tanto una IP como un nombre de host.
 
+Los otros dos clientes de consola quedan corriendo en segundo plano; para usarlos hay que engancharse al
+contenedor (y salir sin cerrarlo con `Ctrl+P`, `Ctrl+Q`):
+
+```
+docker attach edison-cliente-admin-1
+docker attach edison-cliente-pagos-1
+```
+
+O correr una instancia aparte: `docker compose run --rm cliente-pagos`.
+
 ## Imágenes
 
-Multi-stage build en los 6 Dockerfiles (`Dockerfile.servidor`, `.cliente`, `.pagos`, `.estadisticas`,
-`.comprobantes`, `.admin`): una etapa `build` con el SDK completo (`mcr.microsoft.com/dotnet/sdk:8.0`, que
+Multi-stage build en los 7 Dockerfiles (`Dockerfile.servidor`, `.cliente`, `.pagos`, `.estadisticas`,
+`.comprobantes`, `.admin`, `.clientepagos`): una etapa `build` con el SDK completo (`mcr.microsoft.com/dotnet/sdk:8.0`, que
 restaura y publica) y una etapa `final` liviana que solo copia lo ya publicado (`COPY --from=build`), sin el
 SDK. La imagen base de la etapa final depende del tipo de proyecto: `aspnet:8.0` para los que son ASP.NET
 Core (`servidor`, `pagos`, `estadisticas`), `runtime:8.0` para los que son consola pura (`cliente`,
-`comprobantes`, `admin`), que no necesitan el host web.
+`comprobantes`, `admin`, `clientepagos`), que no necesitan el host web.
 
 `.dockerignore` excluye `bin/`, `obj/` y los archivos de IDE para no arrastrar binarios compilados en otra
 plataforma al contexto de build.
@@ -54,16 +64,21 @@ El resto de los servicios, multi-stage desde el mismo cambio, quedaron en un ran
 | Cliente | `runtime:8.0` | 315 MB |
 | ServidorComprobantes | `runtime:8.0` | 318 MB |
 | ClienteAdmin | `runtime:8.0` | 317 MB |
+| ClienteWebPagos | `runtime:8.0` | 196 MB |
 
-(Medido con `docker build` / `docker compose build` + `docker images`, .NET 8, Docker Desktop en Mac arm64.)
+(Medido con `docker build` / `docker compose build` + `docker images`, .NET 8, Docker Desktop en Mac arm64;
+ClienteWebPagos medido en Windows x64.)
 
 ## Variables de entorno (requerimiento 2 de la letra)
 
-`SettingsManager.LeerConfig(clave)` lee primero la variable de entorno y, si no está, cae a `App.config`:
-`Environment.GetEnvironmentVariable(clave) ?? appSettings[clave]`. **Convención acordada**: la variable de
-entorno se llama exactamente igual que la clave de `App.config` (`ServidorConfig.ClaveIpServidor`, etc.), así
-no hay dos nombres para lo mismo. `App.config` queda como valor por defecto para correr desde el IDE, y en
-Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
+**Convención acordada**: la variable de entorno se llama exactamente igual que la clave del archivo de
+configuración, así no hay dos nombres para lo mismo. El archivo queda como valor por defecto para correr desde
+el IDE, y en Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
+
+- **Servidor** (pasó de `App.config` a `appsettings.json` en esta entrega) **y los proyectos nuevos** (`pagos`,
+  `estadisticas`, `comprobantes`, `admin`, `clientepagos`): `IConfiguration` con `appsettings.json`, pisable con variables de entorno del mismo nombre.
+- **Cliente TCP** (`cliente`): `SettingsManager.LeerConfig(clave)` lee primero la variable de entorno y, si no
+  está, cae a `App.config`: `Environment.GetEnvironmentVariable(clave) ?? appSettings[clave]`.
 
 | Variable                  | Dónde se usa | Valor en compose |
 |----------------------------|--------------|-------------------|
@@ -71,12 +86,22 @@ Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
 | `PuertoServidor`           | Servidor     | `6669`            |
 | `TiempoDeEsperaDeReserva`  | Servidor     | `5`               |
 | `CarpetaComprobantes`      | Servidor     | `/out/Comprobantes` |
+| `PagosUrl`                 | Servidor (API web, polling) | `http://pagos:5001` |
+| `WebhookPagosSecreto`      | Servidor y Pagos (firma HMAC del webhook) | `edison-secreto-webhook-pagos` (en Pagos, desde su `appsettings.json`) |
+| `WebhookPagosHabilitado`   | Servidor y Pagos | `true` (con `false` Pagos no avisa y el Servidor consulta por polling) |
+| `IntervaloPollingPagos`    | Servidor (segundos entre consultas si el webhook está desactivado) | `10` |
+| `WebhookPagosUrl`          | Pagos | `http://servidor:5000/api/webhooks/pagos` |
 | `IpServidor` / `PuertoServidor` | Cliente (para conectarse) | `servidor` / `6669` (nombre del servicio en compose, DNS interno) |
 | `IpCliente` / `PuertoCliente`   | Cliente | `0.0.0.0` / `0` |
+| `EstadisticasGrpcUrl`      | ClienteAdmin | `http://estadisticas:5002` |
+| `ServidorUrl`              | ClienteWebPagos | `http://servidor:5000` |
+
+`WebhookPagosHabilitado` tiene que valer lo mismo en Servidor y Pagos: si Pagos lo tiene en `false` y el
+Servidor en `true`, nadie avisa de los pagos acreditados.
 
 ### Cómo probarlo (con y sin variables)
 
-- **Sin variables** (toma `App.config`): `dotnet run --project Servidor` -> escucha en `0.0.0.0:6669`.
+- **Sin variables** (toma `appsettings.json`): `dotnet run --project Servidor` -> escucha en `0.0.0.0:6669`.
 - **Con variables**: en bash `PuertoServidor=7000 dotnet run --project Servidor`, en PowerShell
   `$env:PuertoServidor="7000"; dotnet run --project Servidor` -> escucha en `7000`. El cliente igual:
   `PuertoServidor=7000 dotnet run --project Cliente`.
@@ -116,8 +141,7 @@ fantasma.
 
 El servicio `mysql` (imagen oficial `mysql:8.4`) corre dentro del mismo `docker-compose.yml`. El Servidor
 se conecta a través de `FabricaDeConexiones` (`Dominio/Database/Conexiones.cs`), que arma el connection
-string leyendo estas claves con el mismo `SettingsManager` (variable de entorno, sin fallback a `App.config`
-porque son nuevas y no existían en la entrega anterior):
+string leyendo estas claves de `IConfiguration` (`appsettings.json`, pisable con variables de entorno):
 
 | Variable       | Valor en compose |
 |----------------|-------------------|
@@ -131,6 +155,14 @@ porque son nuevas y no existían en la entrega anterior):
 que la imagen oficial de MySQL ejecuta automáticamente la primera vez que arranca con el volumen de datos
 vacío. Crea las tablas (`usuarios`, `sesiones`, `modelos`, `reservas`, `acciones_de_usuario`) con sus foreign
 keys; no carga datos de prueba (esos se siguen cargando desde el cliente, opción 99, igual que antes).
+Con el mismo mecanismo se montan `docker/mysql/bases-servicios.sql` (crea `edison_pagos` y
+`edison_estadisticas`), `ServidorEstadisticas/Database/init.sql` y `ServidorPagos/Database/init.sql`.
+
+**Si el volumen ya existía** de antes de agregar un servicio, esos scripts no corren y faltan sus tablas (por
+ejemplo, Pagos falla con `Table 'edison_pagos.reservas' doesn't exist`). Se arregla sin perder datos corriendo
+el script a mano (`Get-Content ServidorPagos/Database/init.sql -Raw | docker compose exec -T mysql mysql -uedison -pedison`
+en PowerShell, o `docker compose exec -T mysql mysql -uedison -pedison < ServidorPagos/Database/init.sql` en
+bash), o borrando el volumen con `docker compose down -v`.
 
 **Por qué `depends_on` con `condition: service_healthy`**: el Servidor arranca mucho más rápido que MySQL
 (que tarda unos segundos en inicializar y correr el `init.sql`), así que si el Servidor intentara conectarse
@@ -163,11 +195,30 @@ TLS Kestrel lo reduce a HTTP/1.1 y gRPC deja de funcionar. `ObtenerEstadisticasM
 es streaming (CA1, consulta en vivo de un modelo); `ObtenerEstadisticasGenerales` es unaria con filtros
 opcionales (CA2).
 
+## Pagos y confirmación de ventas (SGP, SP3)
+
+`pagos` (puerto 5001, base `edison_pagos`) registra y procesa pagos por REST (`/api/pagos`). Cuando un pago se
+acredita, lo notifica al Servidor con un webhook firmado (HMAC-SHA256 en el header `X-Firma`, con reintentos y
+backoff exponencial). El Servidor lo recibe en `POST /api/webhooks/pagos`: verifica la firma (401 si no
+coincide), convierte la reserva en venta y publica `venta.registrada`. Si el mismo pago llega dos veces
+responde 200 "ya procesado" sin generar otra venta. Con `WebhookPagosHabilitado=false` el webhook se desactiva
+y el Servidor consulta Pagos cada `IntervaloPollingPagos` segundos.
+
+## Cliente web de pagos (CWP1 a CWP4)
+
+`cliente-pagos` es una aplicación de consola (`ClienteWebPagos`) que usa la API REST del Servidor
+(`ServidorUrl`): login/logout con JWT (stateless, el token solo vive en el cliente), catálogo, catálogo en
+tiempo real por WebSocket (`/ws/catalogo`), reservas propias, solicitud de pago y estado de los pagos. No
+necesita esperar al Servidor en el `ENTRYPOINT` como el `cliente` TCP: no se conecta hasta que el usuario elige
+una opción, y si el Servidor no responde la opción avisa y el menú sigue.
+
 ## Estado
 
-- [x] Multi-stage build en los 6 Dockerfiles, con comparación de tamaños documentada (single-stage 1.46 GB vs multi-stage 386 MB para el Servidor)
+- [x] Multi-stage build en los 7 Dockerfiles, con comparación de tamaños documentada (single-stage 1.46 GB vs multi-stage 386 MB para el Servidor)
 - [x] `docker-compose.yml` con Servidor, Cliente y MySQL, `healthcheck` y `depends_on`
-- [x] Variables de entorno (requerimiento 2 de la letra), con `App.config` como respaldo
+- [x] Variables de entorno (requerimiento 2 de la letra), con `appsettings.json` (o `App.config` en el Cliente TCP) como respaldo
+- [x] Webhook de pagos firmado, con polling como alternativa configurable
+- [x] Cliente web de pagos como proyecto de consola, con su servicio en el compose
 - [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5)
 - [x] `init.sql` montado como inicialización de MySQL
 - [x] Probado end-to-end con Servidor + Cliente + MySQL juntos: comprobante visible en
