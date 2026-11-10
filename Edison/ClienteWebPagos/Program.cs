@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text.Json;
 using ClienteWebPagos;
+using Common.Eventos;
 using Microsoft.Extensions.Configuration;
 
 IConfiguration configuracion = new ConfigurationBuilder()
@@ -47,6 +50,9 @@ while (continuar)
                 break;
 
             case "4":
+                await SeguirCatalogoAsync(cliente);
+                break;
+
             case "5":
             case "6":
             case "7":
@@ -121,6 +127,72 @@ static async Task MostrarCatalogoAsync(HttpClient cliente)
     Console.WriteLine($"{"Modelo",-30} {"Precio",12} {"Disponibles",12}");
     foreach (ModeloCatalogo modelo in modelos)
         Console.WriteLine($"{modelo.Modelo,-30} {modelo.Precio,12:F2} {modelo.UnidadesDisponibles,12}");
+}
+
+static async Task SeguirCatalogoAsync(HttpClient cliente)
+{
+    Uri direccion = new Uri(new Uri(cliente.BaseAddress!.AbsoluteUri.Replace("http", "ws")), "/ws/catalogo");
+    using ClientWebSocket socket = new ClientWebSocket();
+    try
+    {
+        await socket.ConnectAsync(direccion, CancellationToken.None);
+    }
+    catch (WebSocketException e)
+    {
+        Console.WriteLine($"No se pudo conectar al catalogo en tiempo real: {e.Message}");
+        return;
+    }
+
+    await MostrarCatalogoAsync(cliente);
+    Console.WriteLine("Mostrando cambios de precio y disponibilidad. Presione Enter para volver al menu.");
+
+    using CancellationTokenSource cts = new CancellationTokenSource();
+    Task recepcion = RecibirCambiosAsync(socket, cts.Token);
+
+    Console.ReadLine();
+    cts.Cancel();
+    await recepcion;
+}
+
+static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken token)
+{
+    JsonSerializerOptions opcionesJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    byte[] buffer = new byte[4096];
+
+    try
+    {
+        while (true)
+        {
+            using MemoryStream mensaje = new MemoryStream();
+            WebSocketReceiveResult resultado;
+            do
+            {
+                resultado = await socket.ReceiveAsync(buffer, token);
+                if (resultado.MessageType == WebSocketMessageType.Close)
+                {
+                    Console.WriteLine("El servidor cerro la conexion. Presione Enter para volver al menu.");
+                    return;
+                }
+
+                mensaje.Write(buffer, 0, resultado.Count);
+            } while (!resultado.EndOfMessage);
+
+            VehiculoModificado? cambio = JsonSerializer.Deserialize<VehiculoModificado>(mensaje.ToArray(), opcionesJson);
+            if (cambio is null)
+                continue;
+
+            Console.WriteLine(cambio.Eliminado
+                ? $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo} fue eliminado del catalogo"
+                : $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo}: precio {cambio.Precio:F2}, disponibles {cambio.UnidadesDisponibles}");
+        }
+    }
+    catch (OperationCanceledException)
+    {
+    }
+    catch (WebSocketException e)
+    {
+        Console.WriteLine($"Se perdio la conexion con el servidor: {e.Message}. Presione Enter para volver al menu.");
+    }
 }
 
 record RespuestaLogin(string Token);
