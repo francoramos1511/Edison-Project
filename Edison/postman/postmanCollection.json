@@ -510,12 +510,82 @@
         },
         {
           "name": "Simular webhook firmado al Servidor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const cripto = require(\"crypto-js\");",
+                  "const cuerpo = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const firma = cripto.HmacSHA256(cuerpo, pm.variables.get(\"webhookSecreto\")).toString(cripto.enc.Hex).toUpperCase();",
+                  "pm.variables.set(\"firmaWebhook\", firma);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              },
+              {
+                "key": "X-Firma",
+                "value": "{{firmaWebhook}}",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "",
+            "url": {
+              "raw": "{{servidorUrl}}/api/webhooks/pagos",
+              "protocol": "",
+              "host": [
+                "{{servidorUrl}}"
+              ],
+              "path": [
+                "api",
+                "webhooks",
+                "pagos"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"IdPago\":{{idPago}},\"IdReserva\":{{idReserva}},\"Monto\":15000.00,\"Fecha\":\"2026-11-06T13:24:31\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Webhook con firma inválida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "",
+                "disabled": false,
+                "type": "default"
+              },
+              {
+                "key": "X-Firma",
+                "value": "firma-invalida",
                 "description": "",
                 "disabled": false,
                 "type": "default"

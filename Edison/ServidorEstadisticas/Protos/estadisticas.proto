@@ -4,7 +4,6 @@ option csharp_namespace = "ServidorEstadisticas.Grpc";
 
 package estadisticas;
 
-// Estadisticas acumuladas de un modelo de vehiculo (SEC1).
 message EstadisticaModeloResponse {
   string modelo = 1;
   int32 cantidad_reservas_confirmadas = 2;
@@ -12,18 +11,15 @@ message EstadisticaModeloResponse {
   double total_facturado = 4;
 }
 
-// Pide las estadisticas (y despues las actualizaciones en vivo) de un modelo puntual (CA1).
 message ModeloRequest {
   string modelo = 1;
 }
 
-// Filtros opcionales para las estadisticas generales (CA2). Si no se envia ninguno, trae todo.
 message FiltroGeneralesRequest {
   optional string modelo_contiene = 1;
   optional int32 minimo_ventas = 2;
 }
 
-// Estadisticas generales del negocio (SEC2), con el ranking ya filtrado si corresponde.
 message EstadisticasGeneralesResponse {
   int32 cantidad_total_ventas = 1;
   double facturacion_general = 2;
@@ -31,10 +27,7 @@ message EstadisticasGeneralesResponse {
 }
 
 service EstadisticasGrpc {
-  // CA1: manda el estado actual del modelo y despues una actualizacion por cada cambio, sin que
-  // el cliente tenga que volver a pedir nada (streaming del lado del servidor).
   rpc ObtenerEstadisticasModelo(ModeloRequest) returns (stream EstadisticaModeloResponse);
 
-  // CA2: estadisticas generales del negocio, con filtros opcionales.
   rpc ObtenerEstadisticasGenerales(FiltroGeneralesRequest) returns (EstadisticasGeneralesResponse);
 }

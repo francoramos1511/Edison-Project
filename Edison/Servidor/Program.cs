@@ -55,6 +55,7 @@ builder.Services.AddSingleton<NotificadorCatalogo>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
+builder.Services.AddHostedService<PollingPagos>();
 
 SymmetricSecurityKey claveJwt =
     new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
@@ -75,14 +76,12 @@ app.Services.GetRequiredService<NotificadorEventos>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseWebSockets();
-app.UseWebSockets();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapApiWeb();
-
-await app.RunAsync();
+app.MapWebhookPagos();
 
 app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notificador) =>
 {
@@ -92,3 +91,5 @@ app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notific
     await notificador.AtenderAsync(await contexto.WebSockets.AcceptWebSocketAsync(), contexto.RequestAborted);
     return Results.Empty;
 });
+
+await app.RunAsync();

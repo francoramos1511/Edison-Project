@@ -4,9 +4,6 @@ using ServidorEstadisticas.Modelos;
 
 namespace ServidorEstadisticas;
 
-// Hub en memoria: un cliente gRPC se suscribe a un modelo puntual y recibe, por ese canal, cada
-// actualizacion que ConsumidorEstadisticas publique para ese modelo (ver Publicar). Vive como
-// singleton en el contenedor de DI, asi que es compartido por todas las conexiones del proceso.
 public class NotificadorEstadisticasEnVivo
 {
     // Sin distinguir mayusculas: el snapshot inicial sale de MySQL (WHERE modelo = @modelo, que con la
@@ -27,16 +24,12 @@ public class NotificadorEstadisticasEnVivo
         return (id, canal.Reader);
     }
 
-    // Se llama cuando el cliente gRPC se desconecta (cancelacion del stream), para no dejar
-    // canales huerfanos acumulandose en memoria.
     public void Desuscribirse(string modelo, Guid id)
     {
         if (suscriptores.TryGetValue(modelo, out ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>? porModelo))
             porModelo.TryRemove(id, out _);
     }
 
-    // Lo llama ConsumidorEstadisticas despues de persistir un cambio. Si nadie esta suscripto a
-    // ese modelo, no hace nada (no hay costo por tener estadisticas en vivo sin clientes mirando).
     public void Publicar(string modelo, EstadisticaModelo estadistica)
     {
         if (!suscriptores.TryGetValue(modelo, out ConcurrentDictionary<Guid, ChannelWriter<EstadisticaModelo>>? porModelo))
