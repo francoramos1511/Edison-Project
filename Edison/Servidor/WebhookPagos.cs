@@ -2,6 +2,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Common.Webhooks;
+using Dominio.Excepciones;
+using Dominio.Modelos;
+using Dominio.Servicios;
 using Mensajeria;
 
 namespace Servidor;
@@ -12,7 +15,8 @@ public static class WebhookPagos
 
     public static void MapWebhookPagos(this WebApplication app)
     {
-        app.MapPost("/api/webhooks/pagos", async (HttpRequest pedido, IConfiguration configuracion) =>
+        app.MapPost("/api/webhooks/pagos", async (HttpRequest pedido, IConfiguration configuracion,
+            LogicaReserva logicaReserva) =>
         {
             using StreamReader lector = new StreamReader(pedido.Body, Encoding.UTF8);
             string cuerpo = await lector.ReadToEndAsync();
@@ -33,7 +37,16 @@ public static class WebhookPagos
             if (notificacion == null)
                 return Results.BadRequest();
 
-            return Results.Ok();
+            try
+            {
+                Reserva reserva = await logicaReserva.ConvertirEnVenta(notificacion.IdReserva, notificacion.IdPago);
+                Console.WriteLine($"La reserva {reserva.Id} pasó a venta con el pago #{notificacion.IdPago}");
+                return Results.Ok(new { reserva.Id, Estado = reserva.Estado.ToString() });
+            }
+            catch (OperacionInvalidaException e)
+            {
+                return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+            }
         });
     }
 
