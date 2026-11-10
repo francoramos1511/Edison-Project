@@ -10,6 +10,7 @@ IConfiguration configuracion = builder.Configuration;
 builder.Services.AddSingleton(new FabricaDeConexiones(configuracion.LeerObligatoria));
 builder.Services.AddSingleton(sp => new ConexionRabbitMQ(sp.GetRequiredService<IConfiguration>(), "edison-pagos"));
 builder.Services.AddSingleton<RepositorioPagos>();
+builder.Services.AddSingleton<NotificadorWebhookPagos>();
 builder.Services.AddHostedService<ConsumidorPagosHost>();
 
 WebApplication app = builder.Build();

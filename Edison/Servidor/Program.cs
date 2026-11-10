@@ -75,14 +75,11 @@ app.Services.GetRequiredService<NotificadorEventos>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseWebSockets();
-app.UseWebSockets();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { estado = "ok" }));
 app.MapApiWeb();
-
-await app.RunAsync();
 
 app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notificador) =>
 {
@@ -92,3 +89,5 @@ app.Map("/ws/catalogo", async (HttpContext contexto, NotificadorCatalogo notific
     await notificador.AtenderAsync(await contexto.WebSockets.AcceptWebSocketAsync(), contexto.RequestAborted);
     return Results.Empty;
 });
+
+await app.RunAsync();
