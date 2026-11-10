@@ -5,12 +5,9 @@ using ServidorEstadisticas.Modelos;
 
 namespace ServidorEstadisticas;
 
-// Implementa el contrato definido en Protos/estadisticas.proto.
 public class EstadisticasGrpcService(RepositorioEstadisticas repositorio, NotificadorEstadisticasEnVivo notificador)
     : EstadisticasGrpc.EstadisticasGrpcBase
 {
-    // CA1: manda el snapshot inicial y despues se queda suscripto, reenviando cada actualizacion
-    // que NotificadorEstadisticasEnVivo publique para este modelo, hasta que el cliente corte.
     public override async Task ObtenerEstadisticasModelo(
         ModeloRequest request, IServerStreamWriter<EstadisticaModeloResponse> responseStream, ServerCallContext context)
     {

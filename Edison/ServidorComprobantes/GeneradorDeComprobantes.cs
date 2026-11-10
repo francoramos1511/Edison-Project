@@ -25,7 +25,6 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
         string ruta = Path.Combine(carpeta, $"Comprobante_Venta_{comprobante.IdPago}.txt");
         await File.WriteAllTextAsync(ruta, texto);
 
-        // SC3 (opcional): si hay una URL de webhook configurada, se notifica al terminar.
         string? webhookUrl = configuracion[ClaveWebhookUrl];
         if (!string.IsNullOrWhiteSpace(webhookUrl))
             await NotificarWebhookAsync(webhookUrl, comprobante);

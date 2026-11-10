@@ -1,6 +1,5 @@
 USE edison_estadisticas;
 
--- Contador por modelo: se actualiza en cada reserva.confirmada y venta.registrada.
 CREATE TABLE IF NOT EXISTS estadisticas_modelo (
     modelo VARCHAR(255) NOT NULL,
     cantidad_reservas_confirmadas INT NOT NULL DEFAULT 0,
