@@ -43,6 +43,11 @@ public static class WebhookPagos
                 Console.WriteLine($"La reserva {reserva.Id} pasó a venta con el pago #{notificacion.IdPago}");
                 return Results.Ok(new { reserva.Id, Estado = reserva.Estado.ToString() });
             }
+            catch (VentaYaRegistradaException e)
+            {
+                Console.WriteLine(e.Message);
+                return Results.Ok(new { Mensaje = "ya procesado" });
+            }
             catch (OperacionInvalidaException e)
             {
                 return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);

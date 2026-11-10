@@ -1,4 +1,5 @@
 ﻿using Dominio.Database;
+using Dominio.Excepciones;
 using Dominio.Modelos;
 using MySqlConnector;
 
@@ -53,7 +54,14 @@ public class AdministradorDeReservas(FabricaDeConexiones fabrica)
         comando.Parameters.AddWithValue("@id", reserva.Id);
         comando.Parameters.AddWithValue("@estadoAnterior", EstadoReserva.Confirmada.ToString());
 
-        return await comando.ExecuteNonQueryAsync() == 1;
+        try
+        {
+            return await comando.ExecuteNonQueryAsync() == 1;
+        }
+        catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
+        {
+            throw new VentaYaRegistradaException($"El pago #{reserva.IdPago} ya fue registrado como venta.");
+        }
     }
 
     public async Task<List<Reserva>> ObtenerTodasLasReservas()

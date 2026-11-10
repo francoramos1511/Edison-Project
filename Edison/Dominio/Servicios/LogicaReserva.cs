@@ -229,6 +229,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             reserva = await administradorDeReservas.ObtenerReserva(idReserva);
             if (reserva == null)
                 throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+            if (reserva.Estado == EstadoReserva.Vendida && reserva.IdPago == idPago)
+                throw new VentaYaRegistradaException($"El pago #{idPago} ya fue registrado como venta.");
             if (reserva.Estado != EstadoReserva.Confirmada)
                 throw new OperacionInvalidaException(
                     $"Solo una reserva confirmada puede pasar a venta (la reserva está {reserva.Estado}).");
