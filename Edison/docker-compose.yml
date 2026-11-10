@@ -10,6 +10,8 @@ services:
       CarpetaComprobantes: "/out/Comprobantes"
       PagosUrl: "http://pagos:5001"
       WebhookPagosSecreto: "edison-secreto-webhook-pagos"
+      WebhookPagosHabilitado: "true"
+      IntervaloPollingPagos: "10"
       DB_HOST: "mysql"
       DB_PORT: "3306"
       DB_NAME: "edison"

@@ -55,6 +55,7 @@ builder.Services.AddSingleton<NotificadorCatalogo>();
 
 builder.Services.AddSingleton<AccionesMenu>();
 builder.Services.AddHostedService<ServidorTcp>();
+builder.Services.AddHostedService<PollingPagos>();
 
 SymmetricSecurityKey claveJwt =
     new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuracion.LeerObligatoria(ApiWeb.ClaveJwt)));
