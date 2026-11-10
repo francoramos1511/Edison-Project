@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY Common/Common.csproj Common/
@@ -7,9 +7,12 @@ RUN dotnet restore Cliente/Cliente.csproj
 
 COPY Common/ Common/
 COPY Cliente/ Cliente/
-RUN dotnet publish Cliente/Cliente.csproj -c Release -o /out
+RUN dotnet publish Cliente/Cliente.csproj -c Release -o /app
 
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
 WORKDIR /out
+COPY --from=build /app .
+
 ENTRYPOINT ["/bin/sh", "-c", "until bash -c \"exec 3<>/dev/tcp/$IpServidor/$PuertoServidor\" 2>/dev/null; do echo 'Esperando a que el servidor esté disponible...'; sleep 1; done; exec dotnet Cliente.dll"]
 
 ENV IpServidor=servidor

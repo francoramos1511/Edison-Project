@@ -14,9 +14,48 @@ aparte: `docker compose run --rm cliente`.
 
 ## Imágenes
 
-Una sola etapa cada una (`Dockerfile.servidor`, `Dockerfile.cliente`), imagen base `mcr.microsoft.com/dotnet/sdk:8.0`,
-sin multi-stage build (restricción de la letra). `.dockerignore` excluye `bin/`, `obj/` y los archivos de IDE
-para no arrastrar binarios compilados en otra plataforma al contexto de build.
+Multi-stage build en los 6 Dockerfiles (`Dockerfile.servidor`, `.cliente`, `.pagos`, `.estadisticas`,
+`.comprobantes`, `.admin`): una etapa `build` con el SDK completo (`mcr.microsoft.com/dotnet/sdk:8.0`, que
+restaura y publica) y una etapa `final` liviana que solo copia lo ya publicado (`COPY --from=build`), sin el
+SDK. La imagen base de la etapa final depende del tipo de proyecto: `aspnet:8.0` para los que son ASP.NET
+Core (`servidor`, `pagos`, `estadisticas`), `runtime:8.0` para los que son consola pura (`cliente`,
+`comprobantes`, `admin`), que no necesitan el host web.
+
+`.dockerignore` excluye `bin/`, `obj/` y los archivos de IDE para no arrastrar binarios compilados en otra
+plataforma al contexto de build.
+
+**Un detalle no obvio**: la etapa final mantiene `WORKDIR /out` (en vez del más típico `/app`), porque
+`docker-compose.yml` monta los volúmenes de persistencia justo ahí (`./data/comprobantes:/out/Comprobantes`,
+`./data/imagenes:/out/Imagenes`) y el Servidor lee `CarpetaComprobantes` como ruta relativa al directorio
+de trabajo del proceso — si el WORKDIR cambiara, la app escribiría en un directorio que no está montado y
+se perdería la persistencia.
+
+### Comparación single-stage vs multi-stage (requerimiento 2 de la letra)
+
+`Dockerfile.servidor.singlestage` es una copia de la versión vieja (una sola etapa, con `dotnet build`, sin
+descartar el SDK de la imagen final), conservada solo para medir la diferencia:
+
+| Imagen | Build | Tamaño |
+|---|---|---|
+| Servidor | single-stage (`dotnet build`, el SDK queda en la imagen final) | **1.46 GB** |
+| Servidor | multi-stage (`dotnet publish` + `aspnet:8.0` en la etapa final) | **386 MB** |
+
+**~74% más chica (casi 4 veces menos peso)**: la diferencia es básicamente el SDK de .NET, que pesa cerca de
+1 GB él solo y hace falta para *compilar* la app pero no para *correrla* — con multi-stage ese peso se queda
+en la etapa `build`, intermedia, y nunca llega a la imagen que termina corriendo.
+
+El resto de los servicios, multi-stage desde el mismo cambio, quedaron en un rango similar:
+
+| Servicio | Base imagen final | Tamaño |
+|---|---|---|
+| Servidor | `aspnet:8.0` | 386 MB |
+| ServidorPagos | `aspnet:8.0` | 356 MB |
+| ServidorEstadisticas | `aspnet:8.0` | 358 MB |
+| Cliente | `runtime:8.0` | 315 MB |
+| ServidorComprobantes | `runtime:8.0` | 318 MB |
+| ClienteAdmin | `runtime:8.0` | 317 MB |
+
+(Medido con `docker build` / `docker compose build` + `docker images`, .NET 8, Docker Desktop en Mac arm64.)
 
 ## Variables de entorno (requerimiento 2 de la letra)
 
@@ -126,7 +165,7 @@ opcionales (CA2).
 
 ## Estado
 
-- [x] Dockerfiles de una sola etapa para Servidor y Cliente, sin multi-stage build
+- [x] Multi-stage build en los 6 Dockerfiles, con comparación de tamaños documentada (single-stage 1.46 GB vs multi-stage 386 MB para el Servidor)
 - [x] `docker-compose.yml` con Servidor, Cliente y MySQL, `healthcheck` y `depends_on`
 - [x] Variables de entorno (requerimiento 2 de la letra), con `App.config` como respaldo
 - [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5)
