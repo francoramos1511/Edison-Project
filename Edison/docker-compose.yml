@@ -9,6 +9,7 @@ services:
       TiempoDeEsperaDeReserva: "5"
       CarpetaComprobantes: "/out/Comprobantes"
       PagosUrl: "http://pagos:5001"
+      WebhookPagosSecreto: "edison-secreto-webhook-pagos"
       DB_HOST: "mysql"
       DB_PORT: "3306"
       DB_NAME: "edison"
