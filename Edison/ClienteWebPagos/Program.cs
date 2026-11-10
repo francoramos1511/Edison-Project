@@ -43,6 +43,9 @@ while (continuar)
                 break;
 
             case "3":
+                await MostrarCatalogoAsync(cliente);
+                break;
+
             case "4":
             case "5":
             case "6":
@@ -105,4 +108,21 @@ static void CerrarSesion(HttpClient cliente)
     Console.WriteLine("Sesion cerrada.");
 }
 
+static async Task MostrarCatalogoAsync(HttpClient cliente)
+{
+    List<ModeloCatalogo> modelos = await cliente.GetFromJsonAsync<List<ModeloCatalogo>>("/api/modelos") ?? [];
+
+    if (modelos.Count == 0)
+    {
+        Console.WriteLine("No hay modelos en el catalogo.");
+        return;
+    }
+
+    Console.WriteLine($"{"Modelo",-30} {"Precio",12} {"Disponibles",12}");
+    foreach (ModeloCatalogo modelo in modelos)
+        Console.WriteLine($"{modelo.Modelo,-30} {modelo.Precio,12:F2} {modelo.UnidadesDisponibles,12}");
+}
+
 record RespuestaLogin(string Token);
+
+record ModeloCatalogo(string Modelo, decimal Precio, int UnidadesDisponibles);
