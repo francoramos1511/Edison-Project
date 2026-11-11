@@ -8,7 +8,6 @@ public static class RutasEventos
     public const string ReservaCancelada = "reserva.cancelada";
     public const string ReservaRechazada = "reserva.rechazada";
     public const string VentaRegistrada = "venta.registrada";
-    public const string VehiculoModificado = "vehiculo.modificado";
 
     public const string ColaPagos = "pagos";
     public const string ColaEstadisticas = "estadisticas";
@@ -16,7 +15,7 @@ public static class RutasEventos
 
     public static readonly IReadOnlyDictionary<string, string[]> SuscripcionesPorCola = new Dictionary<string, string[]>
     {
-        [ColaPagos] = [ReservaConfirmada, ReservaCancelada, ReservaRechazada, VehiculoModificado],
+        [ColaPagos] = [ReservaConfirmada, ReservaCancelada, ReservaRechazada],
         [ColaEstadisticas] = [ReservaConfirmada, VentaRegistrada],
         [ColaComprobantes] = [VentaRegistrada]
     };

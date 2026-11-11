@@ -54,7 +54,7 @@ public class NotificadorEventos
     {
         if (eliminado)
         {
-            await PublicarAsync(RutasEventos.VehiculoModificado,
+            await notificadorCatalogo.PublicarAsync(
                 new VehiculoModificado(modelo.Nombre, modelo.Precio, modelo.StockInicial, 0, true));
             return;
         }
@@ -75,16 +75,13 @@ public class NotificadorEventos
             return;
         }
 
-        await PublicarAsync(RutasEventos.VehiculoModificado,
+        await notificadorCatalogo.PublicarAsync(
             new VehiculoModificado(detalle.Modelo.Nombre, detalle.Modelo.Precio, detalle.Modelo.StockInicial,
                 detalle.UnidadesDisponibles, false));
     }
 
     private async Task PublicarAsync(string routingKey, EventoBase evento)
     {
-        if (evento is VehiculoModificado vehiculo)
-            await notificadorCatalogo.PublicarAsync(vehiculo);
-
         try
         {
             await publicador.PublicarAsync(routingKey, evento);
