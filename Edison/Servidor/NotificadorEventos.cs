@@ -37,6 +37,10 @@ public class NotificadorEventos
                 await PublicarAsync(RutasEventos.ReservaCancelada,
                     new ReservaCancelada(reserva.Id, usuario, modelo));
                 break;
+            case EstadoReserva.Rechazada:
+                await PublicarAsync(RutasEventos.ReservaRechazada,
+                    new ReservaRechazada(reserva.Id, usuario, modelo));
+                break;
             case EstadoReserva.Vendida:
                 await PublicarAsync(RutasEventos.VentaRegistrada,
                     new VentaRegistrada(reserva.Id, reserva.IdPago ?? 0, usuario, modelo, reserva.PrecioReservado));
