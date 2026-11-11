@@ -19,6 +19,10 @@ public class ConsumidorPagos(IConnection conexion, RepositorioPagos repositorio)
                 await repositorio.CancelarReservaAsync(Leer<ReservaCancelada>(json).IdReserva);
                 break;
 
+            case RutasEventos.ReservaRechazada:
+                await repositorio.RechazarReservaAsync(Leer<ReservaRechazada>(json).IdReserva);
+                break;
+
             default:
                 Console.WriteLine($"[pagos] Evento no reconocido: {routingKey}");
                 break;

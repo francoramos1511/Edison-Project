@@ -27,6 +27,11 @@ public class RepositorioPagos(FabricaDeConexiones fabrica)
         await EjecutarAsync("UPDATE reservas SET estado = 'Cancelada' WHERE id_reserva = @id", idReserva);
     }
 
+    public async Task RechazarReservaAsync(int idReserva)
+    {
+        await EjecutarAsync("UPDATE reservas SET estado = 'Rechazada' WHERE id_reserva = @id", idReserva);
+    }
+
     public async Task<Pago?> RegistrarPagoAsync(int idReserva)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
