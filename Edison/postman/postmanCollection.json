@@ -10,6 +10,19 @@
       "item": [
         {
           "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set(\"token\", pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -120,7 +133,14 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
             },
             "description": "",
             "url": {
@@ -168,7 +188,14 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
             },
             "description": "",
             "url": {
@@ -194,7 +221,14 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
             },
             "description": "",
             "url": {
@@ -219,6 +253,19 @@
       "item": [
         {
           "name": "Registrar pago",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"idPago\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -303,6 +350,19 @@
         },
         {
           "name": "Registrar otro pago tras el rechazo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"idPago\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -468,16 +528,12 @@
               ],
               "path": [
                 "api",
-                "pagos?idReserva={{idReserva}}"
+                "pagos"
               ],
               "query": [
                 {
                   "key": "idReserva",
                   "value": "{{idReserva}}"
-                },
-                {
-                  "key": "usuario",
-                  "value": "{{usuario}}"
                 }
               ],
               "variable": []
@@ -636,12 +692,12 @@
     },
     {
       "key": "usuario",
-      "value": "AliceRabbit",
+      "value": "Luca",
       "type": "default"
     },
     {
       "key": "contrasena",
-      "value": "3PowderedDelta",
+      "value": "GreatGonzales",
       "type": "default"
     },
     {
