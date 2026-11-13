@@ -253,6 +253,19 @@
       "item": [
         {
           "name": "Registrar pago",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"idPago\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -337,6 +350,19 @@
         },
         {
           "name": "Registrar otro pago tras el rechazo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"idPago\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -670,12 +696,12 @@
     },
     {
       "key": "usuario",
-      "value": "AliceRabbit",
+      "value": "Luca",
       "type": "default"
     },
     {
       "key": "contrasena",
-      "value": "3PowderedDelta",
+      "value": "GreatGonzales",
       "type": "default"
     },
     {
