@@ -528,16 +528,12 @@
               ],
               "path": [
                 "api",
-                "pagos?idReserva={{idReserva}}"
+                "pagos"
               ],
               "query": [
                 {
                   "key": "idReserva",
                   "value": "{{idReserva}}"
-                },
-                {
-                  "key": "usuario",
-                  "value": "{{usuario}}"
                 }
               ],
               "variable": []
