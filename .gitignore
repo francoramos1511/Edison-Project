@@ -65,3 +65,6 @@ nunit-*.xml
 
 # Docker: datos locales generados por los bind mounts (imágenes y comprobantes de prueba)
 /Edison/data/
+
+# Imágenes que guarda el Servidor al correrlo sin Docker
+/Edison/Servidor/Imagenes/

@@ -2,25 +2,59 @@
 
 ## Cómo levantar todo
 
+Todos los comandos se ejecutan desde la carpeta `Edison` del repositorio, que es donde está el
+`docker-compose.yml`:
+
 ```
-docker compose up --build
+cd Edison
 ```
 
-El `cliente` queda interactivo en la misma terminal (menú de consola). Para correrlo en otra terminal
-aparte: `docker compose run --rm cliente`.
+**1. Servidores e infraestructura**, en segundo plano (`-d`), así su salida no ocupa la terminal:
+
+```
+docker compose up -d --build mysql rabbitmq servidor pagos estadisticas comprobantes
+```
+
+Compose levanta primero MySQL y RabbitMQ y espera a que estén listos (healthchecks) antes de arrancar el
+resto. Para ver la salida de un servicio: `docker compose logs -f servidor`.
+
+**2. Clientes**: son interactivos, así que cada uno se ejecuta aparte, en su propia terminal (también desde
+la carpeta `Edison`):
+
+```
+docker compose run --rm cliente
+docker compose run --rm cliente-pagos
+docker compose run --rm cliente-admin
+```
+
+`cliente` es el Cliente principal (TCP), `cliente-pagos` el Cliente Web de Pagos y `cliente-admin` el Cliente
+administrativo. Para tener datos con los que probar, en el Cliente principal se elige la opción 99 (Cargar
+datos de prueba).
 
 > El cliente se conecta al servidor por el nombre del servicio (`IpServidor: servidor`): `SettingsManager`
 > lee la variable de entorno y `Cliente.cs` acepta tanto una IP como un nombre de host.
 
-Los otros dos clientes de consola quedan corriendo en segundo plano; para usarlos hay que engancharse al
-contenedor (y salir sin cerrarlo con `Ctrl+P`, `Ctrl+Q`):
+**3. Detener**: `docker compose down` apaga todo y conserva los datos. Con `docker compose down -v` también se
+borran las bases y las colas, y la próxima vez se crean desde cero.
 
-```
-docker attach edison-cliente-admin-1
-docker attach edison-cliente-pagos-1
-```
+La interfaz de RabbitMQ queda en http://localhost:15672 (usuario y contraseña `guest`).
 
-O correr una instancia aparte: `docker compose run --rm cliente-pagos`.
+## Imágenes desde el Cliente principal
+
+El `cliente` tiene dos carpetas del host montadas, así las imágenes se usan sin copiarlas a mano al
+contenedor:
+
+| Carpeta en el host (dentro de `Edison`) | En el contenedor | Para qué |
+|---|---|---|
+| `data/cliente/imagenes` | `/imagenes` | Imágenes para subir al dar de alta o modificar un modelo |
+| `data/cliente/descargas` | `/out/ImagenesDescargadas` | Imágenes descargadas al consultar un modelo |
+
+- **Subir**: copiar la imagen a `data/cliente/imagenes` (por ejemplo `auto.jpg`) y, cuando el Cliente pide la
+  ruta de la imagen, escribir `/imagenes/auto.jpg`.
+- **Descargar**: al consultar un modelo y aceptar descargar su imagen, el Cliente muestra la ruta del
+  contenedor (`/out/ImagenesDescargadas/...`); el archivo queda en `data/cliente/descargas` del host.
+
+Las carpetas se crean solas la primera vez que se corre el cliente.
 
 ## Imágenes
 
@@ -47,10 +81,10 @@ descartar el SDK de la imagen final), conservada solo para medir la diferencia:
 
 | Imagen | Build | Tamaño |
 |---|---|---|
-| Servidor | single-stage (`dotnet build`, el SDK queda en la imagen final) | **1.46 GB** |
-| Servidor | multi-stage (`dotnet publish` + `aspnet:8.0` en la etapa final) | **386 MB** |
+| Servidor | single-stage (`dotnet build`, el SDK queda en la imagen final) | **959 MB** |
+| Servidor | multi-stage (`dotnet publish` + `aspnet:8.0` en la etapa final) | **236 MB** |
 
-**~74% más chica (casi 4 veces menos peso)**: la diferencia es básicamente el SDK de .NET, que pesa cerca de
+**~75% más chica (unas 4 veces menos peso)**: la diferencia es básicamente el SDK de .NET, que pesa cerca de
 1 GB él solo y hace falta para *compilar* la app pero no para *correrla* — con multi-stage ese peso se queda
 en la etapa `build`, intermedia, y nunca llega a la imagen que termina corriendo.
 
@@ -58,16 +92,15 @@ El resto de los servicios, multi-stage desde el mismo cambio, quedaron en un ran
 
 | Servicio | Base imagen final | Tamaño |
 |---|---|---|
-| Servidor | `aspnet:8.0` | 386 MB |
-| ServidorPagos | `aspnet:8.0` | 356 MB |
-| ServidorEstadisticas | `aspnet:8.0` | 358 MB |
-| Cliente | `runtime:8.0` | 315 MB |
-| ServidorComprobantes | `runtime:8.0` | 318 MB |
-| ClienteAdmin | `runtime:8.0` | 317 MB |
+| Servidor | `aspnet:8.0` | 236 MB |
+| ServidorPagos | `aspnet:8.0` | 221 MB |
+| ServidorEstadisticas | `aspnet:8.0` | 222 MB |
+| Cliente | `runtime:8.0` | 195 MB |
+| ServidorComprobantes | `runtime:8.0` | 197 MB |
+| ClienteAdmin | `runtime:8.0` | 196 MB |
 | ClienteWebPagos | `runtime:8.0` | 196 MB |
 
-(Medido con `docker build` / `docker compose build` + `docker images`, .NET 8, Docker Desktop en Mac arm64;
-ClienteWebPagos medido en Windows x64.)
+(Medido con `docker build` / `docker compose build` + `docker images`, .NET 8, Docker Desktop en Windows x86_64.)
 
 ## Variables de entorno (requerimiento 2 de la letra)
 
@@ -214,12 +247,12 @@ una opción, y si el Servidor no responde la opción avisa y el menú sigue.
 
 ## Estado
 
-- [x] Multi-stage build en los 7 Dockerfiles, con comparación de tamaños documentada (single-stage 1.46 GB vs multi-stage 386 MB para el Servidor)
+- [x] Multi-stage build en los 7 Dockerfiles, con comparación de tamaños documentada (single-stage 959 MB vs multi-stage 236 MB para el Servidor)
 - [x] `docker-compose.yml` con Servidor, Cliente y MySQL, `healthcheck` y `depends_on`
 - [x] Variables de entorno (requerimiento 2 de la letra), con `appsettings.json` (o `App.config` en el Cliente TCP) como respaldo
 - [x] Webhook de pagos firmado, con polling como alternativa configurable
 - [x] Cliente web de pagos como proyecto de consola, con su servicio en el compose
-- [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5)
+- [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5), tanto en el Servidor como en el Cliente principal
 - [x] `init.sql` montado como inicialización de MySQL
 - [x] Probado end-to-end con Servidor + Cliente + MySQL juntos: comprobante visible en
       `./data/comprobantes`, imagen visible en `./data/imagenes`, y los datos en MySQL persistiendo
