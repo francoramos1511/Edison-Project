@@ -2,8 +2,12 @@
 
 ## Cómo levantar todo
 
-Todos los comandos se ejecutan desde la carpeta `Edison` del repositorio, que es donde está el
-`docker-compose.yml`:
+**0. Descargar el código**: desde el release de la entrega en GitHub
+(https://github.com/ArqSis-PDR-2026-2/327396_230508_235976/releases), bajar el archivo **Source code (zip)** y
+descomprimirlo. Hace falta tener Docker Desktop instalado y en ejecución.
+
+Todos los comandos se ejecutan desde la carpeta `Edison` que está dentro de la carpeta descomprimida, que es
+donde está el `docker-compose.yml`:
 
 ```
 cd Edison
