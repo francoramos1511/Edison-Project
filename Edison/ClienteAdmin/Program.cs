@@ -119,7 +119,7 @@ static FiltroGeneralesRequest PedirFiltrosGenerales()
 {
     FiltroGeneralesRequest filtro = new FiltroGeneralesRequest();
 
-    Console.Write("Filtrar por texto que contenga el modelo (vacio = sin filtro): ");
+    Console.Write("Filtrar por nombre del modelo (vacio = sin filtro):");
     string? modeloContiene = Console.ReadLine();
     if (!string.IsNullOrWhiteSpace(modeloContiene))
         filtro.ModeloContiene = modeloContiene;
