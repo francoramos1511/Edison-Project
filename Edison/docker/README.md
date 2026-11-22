@@ -215,8 +215,7 @@ cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
 
 `estadisticas` (puerto 5002, base `edison_estadisticas`) escucha eventos de RabbitMQ y lleva contadores por
 modelo y generales (SEC1, SEC2), y los expone por gRPC al cliente administrativo (CA1, CA2). No necesita
-bind mount: todo lo que persiste queda en MySQL. Detalle completo de diseño en
-`ServidorEstadisticas/README.md`.
+bind mount: todo lo que persiste queda en MySQL.
 
 | Variable | Valor en compose |
 |---|---|
