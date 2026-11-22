@@ -19,8 +19,46 @@ while (continuar)
 {
     Console.WriteLine();
     Console.WriteLine("=== Cliente web de pagos EDISON ===");
-    bool sesionIniciada = cliente.DefaultRequestHeaders.Authorization is not null;
-    Console.WriteLine(sesionIniciada ? "1. Logout" : "1. Login");
+
+    try
+    {
+        continuar = cliente.DefaultRequestHeaders.Authorization is null
+            ? await AtenderMenuSinSesionAsync(cliente)
+            : await AtenderMenuConSesionAsync(cliente);
+    }
+    catch (HttpRequestException e)
+    {
+        Console.WriteLine($"No se pudo comunicar con el servidor: {e.Message}");
+    }
+}
+
+static async Task<bool> AtenderMenuSinSesionAsync(HttpClient cliente)
+{
+    Console.WriteLine("1. Login");
+    Console.WriteLine("2. Salir");
+    Console.Write("Opcion: ");
+
+    switch (Console.ReadLine())
+    {
+        case null:
+        case "2":
+            return false;
+
+        case "1":
+            await IniciarSesionAsync(cliente);
+            break;
+
+        default:
+            Console.WriteLine("Opcion invalida.");
+            break;
+    }
+
+    return true;
+}
+
+static async Task<bool> AtenderMenuConSesionAsync(HttpClient cliente)
+{
+    Console.WriteLine("1. Logout");
     Console.WriteLine("2. Ver catalogo");
     Console.WriteLine("3. Ver catalogo en tiempo real");
     Console.WriteLine("4. Mis reservas");
@@ -28,56 +66,43 @@ while (continuar)
     Console.WriteLine("6. Mis pagos");
     Console.WriteLine("7. Salir");
     Console.Write("Opcion: ");
-    string? opcion = Console.ReadLine();
 
-    if (opcion is null)
-        break;
-
-    try
+    switch (Console.ReadLine())
     {
-        switch (opcion)
-        {
-            case "1" when sesionIniciada:
-                CerrarSesion(cliente);
-                break;
+        case null:
+        case "7":
+            return false;
 
-            case "1":
-                await IniciarSesionAsync(cliente);
-                break;
+        case "1":
+            CerrarSesion(cliente);
+            break;
 
-            case "2":
-                await MostrarCatalogoAsync(cliente);
-                break;
+        case "2":
+            await MostrarCatalogoAsync(cliente);
+            break;
 
-            case "3":
-                await SeguirCatalogoAsync(cliente);
-                break;
+        case "3":
+            await SeguirCatalogoAsync(cliente);
+            break;
 
-            case "4":
-                await MostrarReservasAsync(cliente);
-                break;
+        case "4":
+            await MostrarReservasAsync(cliente);
+            break;
 
-            case "5":
-                await PagarReservaAsync(cliente);
-                break;
+        case "5":
+            await PagarReservaAsync(cliente);
+            break;
 
-            case "6":
-                await MostrarPagosAsync(cliente);
-                break;
+        case "6":
+            await MostrarPagosAsync(cliente);
+            break;
 
-            case "7":
-                continuar = false;
-                break;
-
-            default:
-                Console.WriteLine("Opcion invalida.");
-                break;
-        }
+        default:
+            Console.WriteLine("Opcion invalida.");
+            break;
     }
-    catch (HttpRequestException e)
-    {
-        Console.WriteLine($"No se pudo comunicar con el servidor: {e.Message}");
-    }
+
+    return true;
 }
 
 static async Task IniciarSesionAsync(HttpClient cliente)
@@ -253,9 +278,6 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, List<ModeloCatalog
 
 static async Task MostrarReservasAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     using HttpResponseMessage respuesta = await cliente.GetAsync("/api/reservas");
     if (SesionVencida(cliente, respuesta))
         return;
@@ -276,9 +298,6 @@ static async Task MostrarReservasAsync(HttpClient cliente)
 
 static async Task PagarReservaAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     Console.Write("Numero de reserva a pagar: ");
     if (!int.TryParse(Console.ReadLine(), out int idReserva))
     {
@@ -314,9 +333,6 @@ static async Task PagarReservaAsync(HttpClient cliente)
 
 static async Task MostrarPagosAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     using HttpResponseMessage respuesta = await cliente.GetAsync("/api/pagos");
     if (SesionVencida(cliente, respuesta))
         return;
@@ -336,22 +352,13 @@ static async Task MostrarPagosAsync(HttpClient cliente)
             $"{pago.Id,-6} {pago.IdReserva,-8} {pago.Monto,12:F2} {pago.Estado,-12} {pago.Fecha:yyyy-MM-dd HH:mm:ss}");
 }
 
-static bool HaySesion(HttpClient cliente)
-{
-    if (cliente.DefaultRequestHeaders.Authorization is not null)
-        return true;
-
-    Console.WriteLine("Primero debe iniciar sesion (opcion 1).");
-    return false;
-}
-
 static bool SesionVencida(HttpClient cliente, HttpResponseMessage respuesta)
 {
     if (respuesta.StatusCode != HttpStatusCode.Unauthorized)
         return false;
 
     cliente.DefaultRequestHeaders.Authorization = null;
-    Console.WriteLine("La sesion vencio. Inicie sesion de nuevo (opcion 1).");
+    Console.WriteLine("La sesion vencio. Inicie sesion de nuevo.");
     return true;
 }
 

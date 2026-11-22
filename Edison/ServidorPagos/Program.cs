@@ -22,7 +22,7 @@ RouteGroupBuilder api = app.MapGroup("/api/pagos");
 api.MapPost("/", async (SolicitudPago solicitud, RepositorioPagos repositorio) =>
     await repositorio.RegistrarPagoAsync(solicitud.IdReserva) is Pago pago
         ? Results.Created($"/api/pagos/{pago.Id}", pago)
-        : Results.Problem("La reserva no existe, no está confirmada o ya tiene un pago acreditado.",
+        : Results.Problem("La reserva no existe, no está confirmada, ya tiene un pago pendiente o ya tiene un pago acreditado.",
             statusCode: StatusCodes.Status409Conflict));
 
 api.MapPost("/{id:int}/procesar", async (int id, SolicitudProcesamiento solicitud, RepositorioPagos repositorio,
