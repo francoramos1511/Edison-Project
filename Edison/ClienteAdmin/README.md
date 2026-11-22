@@ -5,10 +5,10 @@ Consola administrativa para el personal de EDISON: consume el contrato gRPC de `
 
 ## Menú
 
-- **1. Ver estadísticas en vivo de un modelo (CA1)** — pide un modelo y abre el stream
+- **1. Ver estadísticas en vivo de un modelo** (CA1) — pide un modelo y abre el stream
   `ObtenerEstadisticasModelo`. Muestra primero el estado actual y después cada actualización que llega en
   tiempo real (sin volver a consultar), hasta que el usuario presiona Enter.
-- **2. Ver estadísticas generales (CA2)** — pide dos filtros opcionales (texto que contenga el modelo,
+- **2. Ver estadísticas generales** (CA2) — pide dos filtros opcionales (texto que contenga el modelo,
   mínimo de ventas acreditadas; vacío = sin filtro) y llama a `ObtenerEstadisticasGenerales`, trayendo el
   ranking de modelos y los totales (recalculados sobre el subconjunto filtrado si se filtró algo).
 - **3. Salir**.

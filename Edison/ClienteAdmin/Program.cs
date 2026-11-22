@@ -18,8 +18,8 @@ while (continuar)
 {
     Console.WriteLine();
     Console.WriteLine("=== Cliente administrativo EDISON ===");
-    Console.WriteLine("1. Ver estadisticas en vivo de un modelo (CA1)");
-    Console.WriteLine("2. Ver estadisticas generales (CA2)");
+    Console.WriteLine("1. Ver estadisticas en vivo de un modelo");
+    Console.WriteLine("2. Ver estadisticas generales");
     Console.WriteLine("3. Salir");
     Console.Write("Opcion: ");
     string? opcion = Console.ReadLine();
