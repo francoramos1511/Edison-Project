@@ -116,8 +116,16 @@ static void CerrarSesion(HttpClient cliente)
 
 static async Task MostrarCatalogoAsync(HttpClient cliente)
 {
-    List<ModeloCatalogo> modelos = await cliente.GetFromJsonAsync<List<ModeloCatalogo>>("/api/modelos") ?? [];
+    ImprimirCatalogo(await ObtenerCatalogoAsync(cliente));
+}
 
+static async Task<List<ModeloCatalogo>> ObtenerCatalogoAsync(HttpClient cliente)
+{
+    return await cliente.GetFromJsonAsync<List<ModeloCatalogo>>("/api/modelos") ?? [];
+}
+
+static void ImprimirCatalogo(List<ModeloCatalogo> modelos)
+{
     if (modelos.Count == 0)
     {
         Console.WriteLine("No hay modelos en el catalogo.");
@@ -143,18 +151,62 @@ static async Task SeguirCatalogoAsync(HttpClient cliente)
         return;
     }
 
-    await MostrarCatalogoAsync(cliente);
-    Console.WriteLine("Mostrando cambios de precio y disponibilidad. Presione Enter para volver al menu.");
+    List<ModeloCatalogo> modelos = await ObtenerCatalogoAsync(cliente);
+    DibujarCatalogoEnVivo(modelos, null);
 
-    using CancellationTokenSource cts = new CancellationTokenSource();
-    Task recepcion = RecibirCambiosAsync(socket, cts.Token);
+    Task recepcion = RecibirCambiosAsync(socket, modelos);
 
     Console.ReadLine();
-    cts.Cancel();
+    await CerrarConexionAsync(socket);
     await recepcion;
 }
 
-static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken token)
+static void DibujarCatalogoEnVivo(List<ModeloCatalogo> modelos, string? ultimoCambio)
+{
+    if (!Console.IsOutputRedirected)
+        Console.Clear();
+
+    Console.WriteLine("=== Catalogo en tiempo real ===");
+    ImprimirCatalogo(modelos);
+    Console.WriteLine();
+    if (ultimoCambio is not null)
+        Console.WriteLine(ultimoCambio);
+    Console.WriteLine("Presione Enter para volver al menu.");
+}
+
+static void AplicarCambio(List<ModeloCatalogo> modelos, VehiculoModificado cambio)
+{
+    int indice = modelos.FindIndex(modelo => modelo.Modelo == cambio.Modelo);
+
+    if (cambio.Eliminado)
+    {
+        if (indice >= 0)
+            modelos.RemoveAt(indice);
+        return;
+    }
+
+    ModeloCatalogo actualizado = new ModeloCatalogo(cambio.Modelo, cambio.Precio, cambio.UnidadesDisponibles);
+    if (indice >= 0)
+        modelos[indice] = actualizado;
+    else
+        modelos.Add(actualizado);
+}
+
+static async Task CerrarConexionAsync(ClientWebSocket socket)
+{
+    if (socket.State != WebSocketState.Open)
+        return;
+
+    try
+    {
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Cliente cerrando", CancellationToken.None);
+    }
+    catch (WebSocketException)
+    {
+    }
+}
+
+static async Task RecibirCambiosAsync(ClientWebSocket socket, List<ModeloCatalogo> modelos)
 {
     JsonSerializerOptions opcionesJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
     byte[] buffer = new byte[4096];
@@ -167,10 +219,16 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
             WebSocketReceiveResult resultado;
             do
             {
-                resultado = await socket.ReceiveAsync(buffer, token);
+                resultado = await socket.ReceiveAsync(buffer, CancellationToken.None);
                 if (resultado.MessageType == WebSocketMessageType.Close)
                 {
-                    Console.WriteLine("El servidor cerro la conexion. Presione Enter para volver al menu.");
+                    if (socket.State == WebSocketState.CloseReceived)
+                    {
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Cierre recibido",
+                            CancellationToken.None);
+                        Console.WriteLine("El servidor cerro la conexion. Presione Enter para volver al menu.");
+                    }
+
                     return;
                 }
 
@@ -181,13 +239,11 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
             if (cambio is null)
                 continue;
 
-            Console.WriteLine(cambio.Eliminado
-                ? $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo} fue eliminado del catalogo"
-                : $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo}: precio {cambio.Precio:F2}, disponibles {cambio.UnidadesDisponibles}");
+            AplicarCambio(modelos, cambio);
+            DibujarCatalogoEnVivo(modelos, cambio.Eliminado
+                ? $"Ultimo cambio [{DateTime.Now:HH:mm:ss}]: {cambio.Modelo} fue eliminado del catalogo"
+                : $"Ultimo cambio [{DateTime.Now:HH:mm:ss}]: {cambio.Modelo} - precio {cambio.Precio:F2}, disponibles {cambio.UnidadesDisponibles}");
         }
-    }
-    catch (OperationCanceledException)
-    {
     }
     catch (WebSocketException e)
     {
