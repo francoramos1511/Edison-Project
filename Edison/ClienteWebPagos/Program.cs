@@ -19,14 +19,14 @@ while (continuar)
 {
     Console.WriteLine();
     Console.WriteLine("=== Cliente web de pagos EDISON ===");
-    Console.WriteLine("1. Login");
-    Console.WriteLine("2. Logout");
-    Console.WriteLine("3. Ver catalogo");
-    Console.WriteLine("4. Ver catalogo en tiempo real");
-    Console.WriteLine("5. Mis reservas");
-    Console.WriteLine("6. Pagar reserva");
-    Console.WriteLine("7. Mis pagos");
-    Console.WriteLine("8. Salir");
+    bool sesionIniciada = cliente.DefaultRequestHeaders.Authorization is not null;
+    Console.WriteLine(sesionIniciada ? "1. Logout" : "1. Login");
+    Console.WriteLine("2. Ver catalogo");
+    Console.WriteLine("3. Ver catalogo en tiempo real");
+    Console.WriteLine("4. Mis reservas");
+    Console.WriteLine("5. Pagar reserva");
+    Console.WriteLine("6. Mis pagos");
+    Console.WriteLine("7. Salir");
     Console.Write("Opcion: ");
     string? opcion = Console.ReadLine();
 
@@ -37,35 +37,35 @@ while (continuar)
     {
         switch (opcion)
         {
+            case "1" when sesionIniciada:
+                CerrarSesion(cliente);
+                break;
+
             case "1":
                 await IniciarSesionAsync(cliente);
                 break;
 
             case "2":
-                CerrarSesion(cliente);
-                break;
-
-            case "3":
                 await MostrarCatalogoAsync(cliente);
                 break;
 
-            case "4":
+            case "3":
                 await SeguirCatalogoAsync(cliente);
                 break;
 
-            case "5":
+            case "4":
                 await MostrarReservasAsync(cliente);
                 break;
 
-            case "6":
+            case "5":
                 await PagarReservaAsync(cliente);
                 break;
 
-            case "7":
+            case "6":
                 await MostrarPagosAsync(cliente);
                 break;
 
-            case "8":
+            case "7":
                 continuar = false;
                 break;
 
@@ -110,12 +110,6 @@ static async Task IniciarSesionAsync(HttpClient cliente)
 
 static void CerrarSesion(HttpClient cliente)
 {
-    if (cliente.DefaultRequestHeaders.Authorization is null)
-    {
-        Console.WriteLine("No hay una sesion iniciada.");
-        return;
-    }
-
     cliente.DefaultRequestHeaders.Authorization = null;
     Console.WriteLine("Sesion cerrada.");
 }
