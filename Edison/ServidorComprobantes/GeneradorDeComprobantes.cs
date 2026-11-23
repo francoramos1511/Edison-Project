@@ -24,6 +24,7 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
         string texto = GenerarTexto(comprobante);
         string ruta = Path.Combine(carpeta, $"Comprobante_Venta_{comprobante.IdPago}.txt");
         await File.WriteAllTextAsync(ruta, texto);
+        Console.WriteLine($"[comprobantes] Comprobante de la venta #{comprobante.IdPago} generado");
 
         string? webhookUrl = configuracion[ClaveWebhookUrl];
         if (!string.IsNullOrWhiteSpace(webhookUrl))
