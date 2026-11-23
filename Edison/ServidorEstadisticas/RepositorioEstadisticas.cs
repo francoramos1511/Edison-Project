@@ -6,8 +6,6 @@ namespace ServidorEstadisticas;
 
 public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
 {
-    // Devuelve la fila ya actualizada (o null si el evento era un duplicado y no se toco nada),
-    // para que quien llama pueda publicarla en vivo sin tener que volver a consultar la base.
     public async Task<EstadisticaModelo?> RegistrarReservaConfirmadaAsync(Guid eventoId, string modelo)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
@@ -64,7 +62,6 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         return actualizado;
     }
 
-    // La fila recien se inserto/actualizo en esta misma transaccion, asi que siempre existe.
     private static async Task<EstadisticaModelo> LeerFilaAsync(
         MySqlConnection conexion, MySqlTransaction transaccion, string modelo)
     {
@@ -111,8 +108,6 @@ public class RepositorioEstadisticas(FabricaDeConexiones fabrica)
         };
     }
 
-    // Intenta registrar el evento como procesado. Devuelve false si ya estaba (evento duplicado,
-    // por ejemplo si RabbitMQ lo reentregó), en cuyo caso no hay que aplicar su efecto de nuevo.
     private static async Task<bool> EsEventoNuevoAsync(
         MySqlConnection conexion, MySqlTransaction transaccion, Guid eventoId, string tipoEvento)
     {

@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS estadisticas_modelo (
     PRIMARY KEY (modelo)
 );
 
--- Guarda el id de cada evento ya aplicado, para no contarlo dos veces si RabbitMQ lo reentrega.
 CREATE TABLE IF NOT EXISTS eventos_procesados (
     evento_id CHAR(36) NOT NULL,
     tipo_evento VARCHAR(50) NOT NULL,

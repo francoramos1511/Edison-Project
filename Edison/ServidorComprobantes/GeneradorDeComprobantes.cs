@@ -13,8 +13,6 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
 
     public async Task GenerarAsync(ComprobanteVenta comprobante)
     {
-        // Generar un comprobante real podria demorar (PDF, firma, etc.); lo simulamos para que
-        // SC2 (escalar con --scale) tenga un efecto visible y medible al probarlo.
         int segundosDeGeneracion = int.Parse(configuracion.LeerObligatoria(ClaveTiempoDeGeneracion));
         await Task.Delay(TimeSpan.FromSeconds(segundosDeGeneracion));
 
@@ -33,8 +31,6 @@ public class GeneradorDeComprobantes(IConfiguration configuracion)
 
     private static readonly HttpClient httpClient = new HttpClient();
 
-    // Fallo de red o el endpoint caido no deben perder el comprobante: ya se escribio a disco antes
-    // de llegar aca, asi que solo logueamos y seguimos (no relanzamos, para no reencolar el evento).
     private static async Task NotificarWebhookAsync(string webhookUrl, ComprobanteVenta comprobante)
     {
         try

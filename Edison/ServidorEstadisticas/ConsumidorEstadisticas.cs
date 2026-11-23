@@ -31,16 +31,12 @@ public class ConsumidorEstadisticas(IConnection conexion, RepositorioEstadistica
         }
     }
 
-    // Si RegistrarXAsync devolvio null es porque el evento era un duplicado y no se toco nada,
-    // asi que no hay nada nuevo que avisarle a los clientes en vivo.
     private void PublicarSiCorresponde(string modelo, EstadisticaModelo? actualizado)
     {
         if (actualizado is not null)
             notificador.Publicar(modelo, actualizado);
     }
 
-    // System.Text.Json no valida que Modelo venga; si falta, MySQL lo rechaza y ConsumidorBase
-    // lo reencolaría para siempre. Como JsonException, ConsumidorBase lo descarta.
     private static void ValidarModelo(string? modelo)
     {
         if (string.IsNullOrWhiteSpace(modelo))
