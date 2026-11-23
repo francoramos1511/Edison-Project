@@ -1,0 +1,18 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY Mensajeria/Mensajeria.csproj Mensajeria/
+COPY ServidorComprobantes/ServidorComprobantes.csproj ServidorComprobantes/
+RUN dotnet restore ServidorComprobantes/ServidorComprobantes.csproj
+
+COPY Common/ Common/
+COPY Mensajeria/ Mensajeria/
+COPY ServidorComprobantes/ ServidorComprobantes/
+RUN dotnet publish ServidorComprobantes/ServidorComprobantes.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+WORKDIR /out
+COPY --from=build /app .
+
+ENTRYPOINT ["dotnet", "ServidorComprobantes.dll"]

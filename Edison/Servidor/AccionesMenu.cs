@@ -3,44 +3,45 @@ using System.Linq;
 using System.Text;
 using Common;
 using Dominio.Administradores;
-using Dominio.Database;
 using Dominio.Excepciones;
 using Dominio.Modelos;
 using Dominio.Servicios;
 
 namespace Servidor;
 
-class AccionesMenu
+public class AccionesMenu
 {
     private const string CarpetaImagenes = "Imagenes";
 
-    private static FabricaDeConexiones fabricaDeConexiones = new FabricaDeConexiones(new SettingsManager());
-    private static AdministradorDeUsuarios administradorDeUsuarios = new AdministradorDeUsuarios(fabricaDeConexiones);
-    private static AdministradorSesion administradorSesion = new AdministradorSesion(fabricaDeConexiones);
-    private static AdministradorDeAccionesDeUsuario administradorHistorial = new AdministradorDeAccionesDeUsuario(fabricaDeConexiones);
-    private static AdministradorDeModelos administradorDeModelos = new AdministradorDeModelos(fabricaDeConexiones);
-    private static AdministradorDeReservas administradorDeReservas = new AdministradorDeReservas(fabricaDeConexiones);
-    private static readonly SemaphoreSlim lockModelosYReservas = new(1, 1);
-    private static LogicaUsuario logicaUsuario = new LogicaUsuario(administradorDeUsuarios);
-    private static LogicaHistorial logicaHistorial = new LogicaHistorial(administradorHistorial);
+    private readonly AdministradorDeUsuarios administradorDeUsuarios;
+    private readonly AdministradorDeModelos administradorDeModelos;
+    private readonly AdministradorDeReservas administradorDeReservas;
+    private readonly LogicaUsuario logicaUsuario;
+    private readonly LogicaHistorial logicaHistorial;
+    private readonly LogicaModelo logicaModelo;
+    private readonly LogicaReserva logicaReserva;
+    private readonly LogicaSesion logicaSesion;
 
-    private static LogicaModelo logicaModelo = new LogicaModelo(administradorDeModelos, administradorDeReservas,
-        logicaHistorial, lockModelosYReservas);
+    private readonly object lockConsolaReservas = new();
+    private readonly HashSet<int> reservasEnEspera = new();
 
-    internal static LogicaReserva logicaReserva = new LogicaReserva(administradorDeReservas, administradorDeModelos,
-        logicaHistorial, lockModelosYReservas);
-
-    internal static LogicaSesion logicaSesion = new LogicaSesion(administradorSesion, logicaUsuario, logicaHistorial);
-
-    private static readonly object lockConsolaReservas = new();
-    private static readonly HashSet<int> reservasEnEspera = new();
-
-    static AccionesMenu()
+    public AccionesMenu(AdministradorDeUsuarios administradorDeUsuarios, AdministradorDeModelos administradorDeModelos,
+        AdministradorDeReservas administradorDeReservas, LogicaUsuario logicaUsuario, LogicaHistorial logicaHistorial,
+        LogicaModelo logicaModelo, LogicaReserva logicaReserva, LogicaSesion logicaSesion)
     {
+        this.administradorDeUsuarios = administradorDeUsuarios;
+        this.administradorDeModelos = administradorDeModelos;
+        this.administradorDeReservas = administradorDeReservas;
+        this.logicaUsuario = logicaUsuario;
+        this.logicaHistorial = logicaHistorial;
+        this.logicaModelo = logicaModelo;
+        this.logicaReserva = logicaReserva;
+        this.logicaSesion = logicaSesion;
+
         logicaReserva.EstadoReservaCambiado += MostrarCambioDeReserva;
     }
 
-    private static void MostrarCambioDeReserva(Reserva reserva, EstadoReserva estado)
+    private void MostrarCambioDeReserva(Reserva reserva, EstadoReserva estado)
     {
         lock (lockConsolaReservas)
         {
@@ -63,7 +64,7 @@ class AccionesMenu
         }
     }
 
-    private static async Task MostrarEsperaDeReservaAsync(Reserva reserva)
+    private async Task MostrarEsperaDeReservaAsync(Reserva reserva)
     {
         while (true)
         {
@@ -77,7 +78,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task RegistrarAsync(NetworkDataHelper ndh, byte[] datos)
+    public async Task RegistrarAsync(NetworkDataHelper ndh, byte[] datos)
     {
         string datosString = Encoding.UTF8.GetString(datos);
         string[] usuarioYContrasena = datosString.Split('偵');
@@ -108,7 +109,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task IniciarSesionAsync(NetworkDataHelper ndh, byte[] datos)
+    public async Task IniciarSesionAsync(NetworkDataHelper ndh, byte[] datos)
     {
         string datosString = Encoding.UTF8.GetString(datos);
         string[] usuarioYContrasena = datosString.Split('偵');
@@ -137,7 +138,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task CerrarSesionAsync(NetworkDataHelper ndh, int idSesion)
+    public async Task CerrarSesionAsync(NetworkDataHelper ndh, int idSesion)
     {
         try
         {
@@ -156,7 +157,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task AltaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task AltaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
         string nombre = campos[0].Trim();
@@ -216,7 +217,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task ModificarModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task ModificarModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string[] campos = Encoding.UTF8.GetString(datos).Split('偵');
         string nombre = campos[0].Trim();
@@ -295,7 +296,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task BajaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task BajaDeModeloAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -327,7 +328,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task ConsultarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task ConsultarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -362,7 +363,7 @@ class AccionesMenu
         await ndh.EnviarRespuestaAsync(CodigoResultado.Ok, Encoding.UTF8.GetBytes(datosTexto));
     }
 
-    public static async Task DescargarImagenAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task DescargarImagenAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -388,7 +389,7 @@ class AccionesMenu
         await EnviarArchivoAsync(ndh, rutaImagen);
     }
 
-    public static async Task HistorialAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task HistorialAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         try
         {
@@ -410,7 +411,7 @@ class AccionesMenu
         }
     }
 
-    private static async Task<string> RecibirImagenDeModeloAsync(NetworkDataHelper ndh, string nombreModelo)
+    private async Task<string> RecibirImagenDeModeloAsync(NetworkDataHelper ndh, string nombreModelo)
     {
         Directory.CreateDirectory(CarpetaImagenes);
 
@@ -444,7 +445,7 @@ class AccionesMenu
             File.Delete(rutaImagen);
     }
 
-    public static async Task<string> RecibirArchivoAsync(NetworkDataHelper ndh, byte[] datosNombreArchivo,
+    public async Task<string> RecibirArchivoAsync(NetworkDataHelper ndh, byte[] datosNombreArchivo,
         string? nuevoNombreParaArchivo)
     {
         string nombreArchivo = Encoding.UTF8.GetString(datosNombreArchivo);
@@ -491,7 +492,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task GenerarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task GenerarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string nombreModelo = Encoding.UTF8.GetString(datos).Trim();
 
@@ -512,7 +513,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task CancelarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task CancelarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string idReservaString = Encoding.UTF8.GetString(datos).Trim();
 
@@ -544,7 +545,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task BuscarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task BuscarVehiculoAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         try
         {
@@ -584,7 +585,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task VerReservasAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
+    public async Task VerReservasAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datosSinSesion)
     {
         try
         {
@@ -600,7 +601,7 @@ class AccionesMenu
         }
     }
 
-    public static async Task EnviarArchivoAsync(NetworkDataHelper ndh, string rutaArchivo)
+    public async Task EnviarArchivoAsync(NetworkDataHelper ndh, string rutaArchivo)
     {
         FileInfo info = new FileInfo(rutaArchivo);
         string nombreArchivo = info.Name;
@@ -646,6 +647,7 @@ class AccionesMenu
         return $"""
                 Reserva #{reserva.Id}
                 Modelo: {reserva.ModeloReservado.Nombre}
+                Precio: ${reserva.PrecioReservado}
                 Estado: {reserva.Estado}
                 Fecha de creación: {reserva.FechaCreacion}
                 Última actualización: {reserva.FechaUltimaActualizacion}
@@ -653,7 +655,7 @@ class AccionesMenu
                 """;
     }
 
-    public static async Task RechazarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
+    public async Task RechazarReservaAsync(NetworkDataHelper ndh, Usuario usuario, byte[] datos)
     {
         string idReservaString = Encoding.UTF8.GetString(datos).Trim();
 
@@ -687,7 +689,7 @@ class AccionesMenu
 
     private const string CarpetaImagenesDePrueba = "Imagenes de prueba";
 
-    public static async Task CargarDatosDePruebaAsync(NetworkDataHelper ndh)
+    public async Task CargarDatosDePruebaAsync(NetworkDataHelper ndh)
     {
         if (await administradorDeUsuarios.ObtenerUsuario("AliceRabbit") != null)
         {
@@ -867,7 +869,8 @@ class AccionesMenu
             Reserva reserva1 = new Reserva
             {
                 UsuarioQueReservo = usuario2, 
-                ModeloReservado = modelo1,  
+                ModeloReservado = modelo1,
+                PrecioReservado = modelo1.Precio,
                 FechaCreacion = new DateTime(2026, 9, 15, 10, 30, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 15, 10, 30, 0),
                 Estado = EstadoReserva.Pendiente
@@ -876,7 +879,8 @@ class AccionesMenu
             Reserva reserva2 = new Reserva
             {
                 UsuarioQueReservo = usuario3,
-                ModeloReservado = modelo2,  
+                ModeloReservado = modelo2,
+                PrecioReservado = modelo2.Precio,
                 FechaCreacion = new DateTime(2026, 9, 14, 14, 15, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 16, 9, 20, 0),
                 Estado = EstadoReserva.Confirmada
@@ -885,7 +889,8 @@ class AccionesMenu
             Reserva reserva3 = new Reserva
             {
                 UsuarioQueReservo = usuario, 
-                ModeloReservado = modelo5,   
+                ModeloReservado = modelo5,
+                PrecioReservado = modelo5.Precio,
                 FechaCreacion = new DateTime(2026, 9, 10, 16, 45, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 12, 11, 10, 0),
                 Estado = EstadoReserva.Rechazada
@@ -894,7 +899,8 @@ class AccionesMenu
             Reserva reserva4 = new Reserva
             {
                 UsuarioQueReservo = usuario2,
-                ModeloReservado = modelo3,  
+                ModeloReservado = modelo3,
+                PrecioReservado = modelo3.Precio,
                 FechaCreacion = new DateTime(2026, 9, 8, 12, 0, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 9, 18, 30, 0),
                 Estado = EstadoReserva.Cancelada
@@ -904,6 +910,7 @@ class AccionesMenu
             {
                 UsuarioQueReservo = usuario3,
                 ModeloReservado = modelo11,
+                PrecioReservado = modelo11.Precio,
                 FechaCreacion = new DateTime(2026, 9, 17, 20, 15, 0),
                 FechaUltimaActualizacion = new DateTime(2026, 9, 17, 20, 15, 0),
                 Estado = EstadoReserva.Pendiente

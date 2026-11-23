@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+option csharp_namespace = "ServidorEstadisticas.Grpc";
+
+package estadisticas;
+
+message EstadisticaModeloResponse {
+  string modelo = 1;
+  int32 cantidad_reservas_confirmadas = 2;
+  int32 cantidad_ventas_acreditadas = 3;
+  double total_facturado = 4;
+}
+
+message ModeloRequest {
+  string modelo = 1;
+}
+
+message FiltroGeneralesRequest {
+  optional string modelo_contiene = 1;
+  optional int32 minimo_ventas = 2;
+}
+
+message EstadisticasGeneralesResponse {
+  int32 cantidad_total_ventas = 1;
+  double facturacion_general = 2;
+  repeated EstadisticaModeloResponse ranking_modelos = 3;
+}
+
+service EstadisticasGrpc {
+  rpc ObtenerEstadisticasModelo(ModeloRequest) returns (stream EstadisticaModeloResponse);
+
+  rpc ObtenerEstadisticasGenerales(FiltroGeneralesRequest) returns (EstadisticasGeneralesResponse);
+}

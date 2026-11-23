@@ -8,18 +8,29 @@ services:
       PuertoServidor: "6669"
       TiempoDeEsperaDeReserva: "5"
       CarpetaComprobantes: "/out/Comprobantes"
+      PagosUrl: "http://pagos:5001"
+      WebhookPagosSecreto: "edison-secreto-webhook-pagos"
+      WebhookPagosHabilitado: "true"
+      IntervaloPollingPagos: "10"
       DB_HOST: "mysql"
       DB_PORT: "3306"
       DB_NAME: "edison"
       DB_USER: "edison"
       DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
     ports:
       - "6669:6669"
+      - "5000:5000"
     volumes:
       - ./data/imagenes:/out/Imagenes
       - ./data/comprobantes:/out/Comprobantes
     depends_on:
       mysql:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   cliente:
@@ -31,6 +42,93 @@ services:
       PuertoServidor: "6669"
       IpCliente: "0.0.0.0"
       PuertoCliente: "0"
+    volumes:
+      - ./data/cliente/imagenes:/imagenes
+      - ./data/cliente/descargas:/out/ImagenesDescargadas
+    depends_on:
+      - servidor
+    stdin_open: true
+    tty: true
+
+  pagos:
+    build:
+      context: .
+      dockerfile: Dockerfile.pagos
+    environment:
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_NAME: "edison_pagos"
+      DB_USER: "edison"
+      DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+      WebhookPagosHabilitado: "true"
+      WebhookPagosUrl: "http://servidor:5000/api/webhooks/pagos"
+    ports:
+      - "5001:5001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  estadisticas:
+    build:
+      context: .
+      dockerfile: Dockerfile.estadisticas
+    environment:
+      DB_HOST: "mysql"
+      DB_PORT: "3306"
+      DB_NAME: "edison_estadisticas"
+      DB_USER: "edison"
+      DB_PASSWORD: "edison"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+    ports:
+      - "5002:5002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  comprobantes:
+    build:
+      context: .
+      dockerfile: Dockerfile.comprobantes
+    environment:
+      CarpetaComprobantesVenta: "/out/Comprobantes"
+      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: "guest"
+      RABBITMQ_PASSWORD: "guest"
+    volumes:
+      - ./data/comprobantes-ventas:/out/Comprobantes
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  cliente-admin:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    environment:
+      EstadisticasGrpcUrl: "http://estadisticas:5002"
+    depends_on:
+      - estadisticas
+    stdin_open: true
+    tty: true
+
+  cliente-pagos:
+    build:
+      context: .
+      dockerfile: Dockerfile.clientepagos
+    environment:
+      ServidorUrl: "http://servidor:5000"
     depends_on:
       - servidor
     stdin_open: true
@@ -48,11 +146,29 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./Dominio/Database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./docker/mysql/bases-servicios.sql:/docker-entrypoint-initdb.d/bases-servicios.sql:ro
+      - ./ServidorEstadisticas/Database/init.sql:/docker-entrypoint-initdb.d/estadisticas-init.sql:ro
+      - ./ServidorPagos/Database/init.sql:/docker-entrypoint-initdb.d/pagos-init.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   mysql-data:
+  rabbitmq-data:

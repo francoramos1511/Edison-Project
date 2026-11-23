@@ -28,6 +28,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
             {
                 UsuarioQueReservo = usuarioQueReservo,
                 ModeloReservado = modeloAReservar,
+                PrecioReservado = modeloAReservar.Precio,
                 FechaCreacion = DateTime.Now,
                 FechaUltimaActualizacion = DateTime.Now,
                 Estado = EstadoReserva.Pendiente
@@ -70,7 +71,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
 
                 List<Reserva> reservasConfirmadas = (await administradorDeReservas
                     .ObtenerReservasDeModelo(modelo.Nombre))
-                    .FindAll(r => r.Estado == EstadoReserva.Confirmada);
+                    .FindAll(r => r.Estado is EstadoReserva.Confirmada or EstadoReserva.Vendida);
                 reserva.Estado = modelo.StockInicial <= reservasConfirmadas.Count
                     ? EstadoReserva.Rechazada
                     : EstadoReserva.Confirmada;
@@ -132,7 +133,7 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                                 Reserva #{reserva.Id}
                                 Usuario: {reserva.UsuarioQueReservo.Nombre}
                                 Modelo: {reserva.ModeloReservado.Nombre}
-                                Precio: {reserva.ModeloReservado.Precio}
+                                Precio: {reserva.PrecioReservado}
                                 Fecha de entrega prometida: {reserva.ModeloReservado.FechaDeEntregaPrometida:yyyy-MM-dd}
                                 Fecha de solicitud: {reserva.FechaCreacion:yyyy-MM-dd HH:mm:ss}
                                 Fecha de confirmación: {reserva.FechaUltimaActualizacion:yyyy-MM-dd HH:mm:ss}
@@ -160,6 +161,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 throw new OperacionInvalidaException("La reserva fue rechazada, no es posible cancelarla.");
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva ya fue cancelada.");
+            if (reserva.Estado == EstadoReserva.Vendida)
+                throw new OperacionInvalidaException("La reserva ya tiene el pago acreditado, no es posible cancelarla.");
 
             EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Cancelada;
@@ -195,6 +198,8 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
                 throw new OperacionInvalidaException("La reserva ya fue rechazada.");
             if (reserva.Estado == EstadoReserva.Cancelada)
                 throw new OperacionInvalidaException("La reserva fue cancelada, no es posible rechazarla");
+            if (reserva.Estado == EstadoReserva.Vendida)
+                throw new OperacionInvalidaException("La reserva ya tiene el pago acreditado, no es posible rechazarla.");
 
             EstadoReserva estadoAnterior = reserva.Estado;
             reserva.Estado = EstadoReserva.Rechazada;
@@ -211,6 +216,35 @@ public class LogicaReserva(AdministradorDeReservas administradorDeReservas, Admi
         CancelarEsperaDeReserva(reserva.Id);
         await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.ReservaRechazada, reserva.ModeloReservado.Nombre);
         EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Rechazada);
+
+        return reserva;
+    }
+
+    public async Task<Reserva> ConvertirEnVenta(int idReserva, int idPago)
+    {
+        Reserva? reserva;
+        await lockModelosYReservas.WaitAsync();
+        try
+        {
+            reserva = await administradorDeReservas.ObtenerReserva(idReserva);
+            if (reserva == null)
+                throw new OperacionInvalidaException("No se ha encontrado la reserva.");
+            if (reserva.Estado == EstadoReserva.Vendida && reserva.IdPago == idPago)
+                throw new VentaYaRegistradaException($"El pago #{idPago} ya fue registrado como venta.");
+            if (reserva.Estado != EstadoReserva.Confirmada)
+                throw new OperacionInvalidaException(
+                    $"Solo una reserva confirmada puede pasar a venta (la reserva está {reserva.Estado}).");
+
+            reserva.Estado = EstadoReserva.Vendida;
+            reserva.IdPago = idPago;
+            reserva.FechaUltimaActualizacion = DateTime.Now;
+            if (!await administradorDeReservas.RegistrarVenta(reserva))
+                throw new OperacionInvalidaException("La reserva cambió de estado, intente nuevamente.");
+        }
+        finally { lockModelosYReservas.Release(); }
+
+        await logicaHistorial.RegistrarAccion(reserva.UsuarioQueReservo, TipoDeAccion.VentaRegistrada, reserva.ModeloReservado.Nombre);
+        EstadoReservaCambiado?.Invoke(reserva, EstadoReserva.Vendida);
 
         return reserva;
     }

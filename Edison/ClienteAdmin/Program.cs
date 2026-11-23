@@ -1,0 +1,140 @@
+using ClienteAdmin;
+using Grpc.Core;
+using Grpc.Net.Client;
+using Microsoft.Extensions.Configuration;
+using ServidorEstadisticas.Grpc;
+
+IConfiguration configuracion = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json", optional: true)
+    .AddEnvironmentVariables()
+    .Build();
+
+string url = configuracion.LeerObligatoria("EstadisticasGrpcUrl");
+using GrpcChannel canal = GrpcChannel.ForAddress(url);
+EstadisticasGrpc.EstadisticasGrpcClient cliente = new EstadisticasGrpc.EstadisticasGrpcClient(canal);
+
+bool continuar = true;
+while (continuar)
+{
+    Console.WriteLine();
+    Console.WriteLine("=== Cliente administrativo EDISON ===");
+    Console.WriteLine("1. Ver estadisticas en vivo de un modelo");
+    Console.WriteLine("2. Ver estadisticas generales");
+    Console.WriteLine("3. Salir");
+    Console.Write("Opcion: ");
+    string? opcion = Console.ReadLine();
+
+    if (opcion is null)
+        break;
+
+    switch (opcion)
+    {
+        case "1":
+            Console.Write("Modelo a consultar: ");
+            string? modeloConsulta = Console.ReadLine()?.Trim();
+            if (string.IsNullOrWhiteSpace(modeloConsulta))
+            {
+                Console.WriteLine("Debe ingresar un modelo.");
+                break;
+            }
+
+            Console.WriteLine(
+                $"Mostrando estadisticas en vivo de \"{modeloConsulta}\". Presione Enter para volver al menu.");
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                Task recepcion = RecibirEstadisticasModeloAsync(cliente, modeloConsulta, cts.Token);
+                Console.ReadLine();
+                cts.Cancel();
+                await recepcion;
+            }
+            break;
+
+        case "2":
+            FiltroGeneralesRequest filtro = PedirFiltrosGenerales();
+            try
+            {
+                EstadisticasGeneralesResponse generales = await cliente.ObtenerEstadisticasGeneralesAsync(filtro);
+
+                Console.WriteLine();
+                Console.WriteLine($"Ventas totales: {generales.CantidadTotalVentas}");
+                Console.WriteLine($"Facturacion general: {generales.FacturacionGeneral:F2}");
+                Console.WriteLine("Ranking de modelos:");
+                foreach (EstadisticaModeloResponse modelo in generales.RankingModelos)
+                    ImprimirEstadisticaModelo(modelo);
+            }
+            catch (RpcException ex)
+            {
+                Console.WriteLine($"Error de comunicacion con el servidor: {ex.Status.Detail}");
+            }
+            break;
+
+        case "3":
+            continuar = false;
+            break;
+
+        default:
+            Console.WriteLine("Opcion invalida.");
+            break;
+    }
+}
+
+static async Task RecibirEstadisticasModeloAsync(EstadisticasGrpc.EstadisticasGrpcClient cliente, string modelo,
+    CancellationToken token)
+{
+    try
+    {
+        using AsyncServerStreamingCall<EstadisticaModeloResponse> llamada =
+            cliente.ObtenerEstadisticasModelo(new ModeloRequest { Modelo = modelo }, cancellationToken: token);
+
+        await foreach (EstadisticaModeloResponse actualizacion in llamada.ResponseStream.ReadAllAsync(token))
+            ImprimirEstadisticaModelo(actualizacion);
+
+        Console.WriteLine("El stream se cerro. Presione Enter para volver al menu.");
+    }
+    catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled)
+    {
+    }
+    catch (OperationCanceledException)
+    {
+    }
+    catch (RpcException ex)
+    {
+        Console.WriteLine($"Error de comunicacion con el servidor: {ex.Status.Detail}");
+        Console.WriteLine("Presione Enter para volver al menu.");
+    }
+}
+
+static void ImprimirEstadisticaModelo(EstadisticaModeloResponse estadistica)
+{
+    Console.WriteLine(
+        $"  {estadistica.Modelo,-25} reservas: {estadistica.CantidadReservasConfirmadas,-6} " +
+        $"ventas: {estadistica.CantidadVentasAcreditadas,-6} facturado: {estadistica.TotalFacturado:F2}");
+}
+
+static FiltroGeneralesRequest PedirFiltrosGenerales()
+{
+    FiltroGeneralesRequest filtro = new FiltroGeneralesRequest();
+
+    Console.Write("Filtrar por nombre del modelo (vacio = sin filtro): ");
+    string? modeloContiene = Console.ReadLine();
+    if (!string.IsNullOrWhiteSpace(modeloContiene))
+        filtro.ModeloContiene = modeloContiene;
+
+    while (true)
+    {
+        Console.Write("Filtrar por minimo de ventas acreditadas (vacio = sin filtro): ");
+        string? minimoVentasTexto = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(minimoVentasTexto))
+            break;
+
+        if (int.TryParse(minimoVentasTexto, out int minimoVentas) && minimoVentas >= 0)
+        {
+            filtro.MinimoVentas = minimoVentas;
+            break;
+        }
+
+        Console.WriteLine("El minimo de ventas debe ser un numero entero mayor o igual a 0.");
+    }
+
+    return filtro;
+}

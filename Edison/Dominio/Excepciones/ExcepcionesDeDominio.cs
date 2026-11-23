@@ -34,3 +34,8 @@ public class OperacionInvalidaException : Exception
 {
     public OperacionInvalidaException(string mensaje) : base(mensaje) { }
 }
+
+public class VentaYaRegistradaException : Exception
+{
+    public VentaYaRegistradaException(string mensaje) : base(mensaje) { }
+}

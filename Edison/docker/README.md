@@ -2,114 +2,105 @@
 
 ## Cómo levantar todo
 
+**0. Descargar el código**: desde el release de la entrega en GitHub
+(https://github.com/ArqSis-PDR-2026-2/327396_230508_235976/releases), bajar el archivo **Source code (zip)** y
+descomprimirlo. Hace falta tener Docker Desktop instalado y en ejecución.
+
+Todos los comandos se ejecutan desde la carpeta `Edison` que está dentro de la carpeta descomprimida, que es
+donde está el `docker-compose.yml`:
+
 ```
-docker compose up --build
+cd Edison
 ```
 
-El `cliente` queda interactivo en la misma terminal (menú de consola). Para correrlo en otra terminal
-aparte: `docker compose run --rm cliente`.
+**1. Servidores e infraestructura**, en segundo plano (`-d`), así su salida no ocupa la terminal:
 
-> El cliente se conecta al servidor por el nombre del servicio (`IpServidor: servidor`): `SettingsManager`
-> lee la variable de entorno y `Cliente.cs` acepta tanto una IP como un nombre de host.
+```
+docker compose up -d --build mysql rabbitmq servidor pagos estadisticas comprobantes
+```
 
-## Imágenes
+Compose levanta primero MySQL y RabbitMQ y espera a que estén listos (healthchecks) antes de arrancar el
+resto. Para ver la salida de un servicio: `docker compose logs -f servidor`.
 
-Una sola etapa cada una (`Dockerfile.servidor`, `Dockerfile.cliente`), imagen base `mcr.microsoft.com/dotnet/sdk:8.0`,
-sin multi-stage build (restricción de la letra). `.dockerignore` excluye `bin/`, `obj/` y los archivos de IDE
-para no arrastrar binarios compilados en otra plataforma al contexto de build.
+**2. Clientes**: son interactivos, así que cada uno se ejecuta aparte, en su propia terminal (también desde
+la carpeta `Edison`):
 
-## Variables de entorno (requerimiento 2 de la letra)
+```
+docker compose run --rm cliente
+docker compose run --rm cliente-pagos
+docker compose run --rm cliente-admin
+```
 
-`SettingsManager.LeerConfig(clave)` lee primero la variable de entorno y, si no está, cae a `App.config`:
-`Environment.GetEnvironmentVariable(clave) ?? appSettings[clave]`. **Convención acordada**: la variable de
-entorno se llama exactamente igual que la clave de `App.config` (`ServidorConfig.ClaveIpServidor`, etc.), así
-no hay dos nombres para lo mismo. `App.config` queda como valor por defecto para correr desde el IDE, y en
-Docker se pisa con `ENV` (Dockerfile) o `environment` (compose).
+`cliente` es el Cliente principal (TCP), `cliente-pagos` el Cliente Web de Pagos y `cliente-admin` el Cliente
+administrativo. Para tener datos con los que probar, en el Cliente principal se elige la opción 99 (Cargar
+datos de prueba).
 
-| Variable                  | Dónde se usa | Valor en compose |
-|----------------------------|--------------|-------------------|
-| `IpServidor`               | Servidor     | `0.0.0.0`         |
-| `PuertoServidor`           | Servidor     | `6669`            |
-| `TiempoDeEsperaDeReserva`  | Servidor     | `5`               |
-| `CarpetaComprobantes`      | Servidor     | `/out/Comprobantes` |
-| `IpServidor` / `PuertoServidor` | Cliente (para conectarse) | `servidor` / `6669` (nombre del servicio en compose, DNS interno) |
-| `IpCliente` / `PuertoCliente`   | Cliente | `0.0.0.0` / `0` |
+**3. Detener**: `docker compose down` apaga todo y conserva los datos. Con `docker compose down -v` también se
+borran las bases y las colas, y la próxima vez se crean desde cero.
 
-### Cómo probarlo (con y sin variables)
+La interfaz de RabbitMQ queda en http://localhost:15672 (usuario y contraseña `guest`).
 
-- **Sin variables** (toma `App.config`): `dotnet run --project Servidor` -> escucha en `0.0.0.0:6669`.
-- **Con variables**: en bash `PuertoServidor=7000 dotnet run --project Servidor`, en PowerShell
-  `$env:PuertoServidor="7000"; dotnet run --project Servidor` -> escucha en `7000`. El cliente igual:
-  `PuertoServidor=7000 dotnet run --project Cliente`.
-- **En Docker**: `docker compose exec servidor printenv | grep -E "Servidor|Reserva|Comprobantes"` muestra
-  los valores que está usando el contenedor.
+## Imágenes desde el Cliente principal
 
-## Volúmenes (requerimiento 2 de la letra: acceso a imágenes desde el host)
+El `cliente` tiene dos carpetas del host montadas, así las imágenes se usan sin copiarlas a mano al
+contenedor:
 
-El Servidor guarda las imágenes de modelos en una carpeta relativa `Imagenes` (`AccionesMenu.CarpetaImagenes`),
-relativa al directorio de trabajo del proceso. Como el `Dockerfile.servidor` deja el `WORKDIR` final en `/out`,
-esa carpeta queda en `/out/Imagenes` dentro del contenedor. `docker-compose.yml` la monta como bind mount a
-`./data/imagenes` en el host, así las imágenes quedan accesibles desde la máquina host sin entrar al contenedor.
+| Carpeta en el host (dentro de `Edison`) | En el contenedor | Para qué |
+|---|---|---|
+| `data/cliente/imagenes` | `/imagenes` | Imágenes para subir al dar de alta o modificar un modelo |
+| `data/cliente/descargas` | `/out/ImagenesDescargadas` | Imágenes descargadas al consultar un modelo |
 
-Los comprobantes del requerimiento 5 usan el mismo mecanismo: `CarpetaComprobantes=/out/Comprobantes` montada
-en `./data/comprobantes`.
+- **Subir**: copiar la imagen a `data/cliente/imagenes` (por ejemplo `auto.jpg`) y, cuando el Cliente pide la
+  ruta de la imagen, escribir `/imagenes/auto.jpg`.
+- **Descargar**: al consultar un modelo y aceptar descargar su imagen, el Cliente muestra la ruta del
+  contenedor (`/out/ImagenesDescargadas/...`); el archivo queda en `data/cliente/descargas` del host.
 
-## Cliente: espera activa al Servidor
+Las carpetas se crean solas la primera vez que se corre el cliente.
 
-Que el *contenedor* del Servidor haya arrancado no significa que el `TcpListener` ya esté escuchando
-(`dotnet` todavía tiene que levantar el runtime y correr `Main`). Si el Cliente depende solo de que el
-contenedor arrancó, se conecta antes de tiempo y falla con "No se pudo conectar al servidor" — nos pasó
-al probarlo.
+## Pruebas y configuración
 
-La solución no podía ser un `healthcheck` del Servidor al estilo del de MySQL (ver más abajo), porque un
-`healthcheck` corre para siempre mientras el contenedor esté vivo: abriría una conexión TCP real al puerto
-cada pocos segundos, y nuestro protocolo no distingue eso de un cliente real — el Servidor loguea y numera
-cualquier conexión aceptada ("Se conectó el cliente N, yaay"), así que terminaríamos con clientes fantasma
-sin parar ensuciando la consola (lo probamos y pasó exactamente eso).
+- **Archivos del Servidor**: las imágenes que guarda el Servidor quedan en `data/imagenes`, los comprobantes de
+  reserva en `data/comprobantes` y los comprobantes de venta en `data/comprobantes-ventas` (dentro de `Edison`).
+- **Webhook o polling de pagos**: para probar el polling, en `docker-compose.yml` se cambia
+  `WebhookPagosHabilitado` a `"false"` en los servicios `servidor` **y** `pagos`, y se corre
+  `docker compose up -d servidor pagos`. Para volver al webhook, se pone `"true"` en los dos y se repite el comando.
+- **Varias instancias de Comprobantes**: `docker compose up -d --scale comprobantes=3`. Para volver a una sola:
+  `docker compose up -d --scale comprobantes=1`.
+- **Postman**: la colección está en `postman/postmanCollection.json` (en Postman, **Import**). Sus URLs apuntan a
+  `localhost:5000` (Servidor) y `localhost:5001` (Pagos).
 
-Por eso la espera se resolvió en el `ENTRYPOINT` de `Dockerfile.cliente` en lugar del `docker-compose.yml`:
-antes de lanzar `dotnet Cliente.dll`, un loop de shell reintenta conectarse crudo a `$IpServidor:$PuertoServidor`
-(el mismo truco `/dev/tcp` que usa el healthcheck de MySQL) hasta que el puerto responde, y recién ahí arranca
-la app real. Pasa una sola vez al inicio del contenedor, no en bucle eterno, así que no genera conexiones
-fantasma.
+## Ejecutar sin Docker (ejecutables Release)
 
-## Base de datos (MySQL)
+En la raíz del repositorio están los 7 programas compilados en Release para Windows, cada uno en su carpeta con
+su archivo de configuración: `Servidor`, `ServidorPagos`, `ServidorEstadisticas`, `ServidorComprobantes`,
+`Cliente`, `ClienteWebPagos` y `ClienteAdmin`. Hace falta tener instalados el **.NET Runtime 8.0** y el
+**ASP.NET Core Runtime 8.0** (o el .NET SDK 8.0, que incluye los dos).
 
-El servicio `mysql` (imagen oficial `mysql:8.4`) corre dentro del mismo `docker-compose.yml`. El Servidor
-se conecta a través de `FabricaDeConexiones` (`Dominio/Database/Conexiones.cs`), que arma el connection
-string leyendo estas claves con el mismo `SettingsManager` (variable de entorno, sin fallback a `App.config`
-porque son nuevas y no existían en la entrega anterior):
+**1. MySQL y RabbitMQ** siguen corriendo en Docker. Desde la carpeta `Edison`:
 
-| Variable       | Valor en compose |
-|----------------|-------------------|
-| `DB_HOST`      | `mysql` (nombre del servicio, DNS interno) |
-| `DB_PORT`      | `3306` |
-| `DB_NAME`      | `edison` |
-| `DB_USER`      | `edison` |
-| `DB_PASSWORD`  | `edison` |
+```
+docker compose up -d mysql rabbitmq
+```
 
-**Inicialización**: `Dominio/Database/init.sql` se monta en `/docker-entrypoint-initdb.d/init.sql`, la ruta
-que la imagen oficial de MySQL ejecuta automáticamente la primera vez que arranca con el volumen de datos
-vacío. Crea las tablas (`usuarios`, `sesiones`, `modelos`, `reservas`, `acciones_de_usuario`) con sus foreign
-keys; no carga datos de prueba (esos se siguen cargando desde el cliente, opción 99, igual que antes).
+No hay que levantar los demás servicios del compose: usan los mismos puertos que los ejecutables (6669, 5000,
+5001 y 5002).
 
-**Por qué `depends_on` con `condition: service_healthy`**: el Servidor arranca mucho más rápido que MySQL
-(que tarda unos segundos en inicializar y correr el `init.sql`), así que si el Servidor intentara conectarse
-de entrada fallaría. El `healthcheck` (`mysqladmin ping`) hace que Compose espere a que MySQL esté realmente
-listo antes de levantar el Servidor.
+**2. Servidores**: abrir cada uno en su propia consola, **desde su carpeta** (doble clic en el `.exe`, o
+`cd Servidor` y después `.\Servidor.exe`). Si se lanzan desde otra carpeta, no encuentran su `appsettings.json`.
 
-**Persistencia**: los datos quedan en el volumen con nombre `mysql-data`, no en un bind mount — sobreviven a
-`docker compose down` y a reiniciar los contenedores, pero no están pensados para abrirse desde el host (si
-hace falta inspeccionarlos: `docker compose exec mysql mysql -uedison -pedison edison`). Para arrancar de
-cero: `docker compose down -v` (el `-v` borra también el volumen con nombre).
+- `Servidor\Servidor.exe`
+- `ServidorPagos\ServidorPagos.exe`
+- `ServidorEstadisticas\ServidorEstadisticas.exe`
+- `ServidorComprobantes\ServidorComprobantes.exe`
 
-## Estado
+**3. Clientes**, también cada uno en su consola: `Cliente\Cliente.exe`, `ClienteWebPagos\ClienteWebPagos.exe` y
+`ClienteAdmin\ClienteAdmin.exe`. Para tener datos, en el Cliente se elige la opción 99.
 
-- [x] Dockerfiles de una sola etapa para Servidor y Cliente, sin multi-stage build
-- [x] `docker-compose.yml` con Servidor, Cliente y MySQL, `healthcheck` y `depends_on`
-- [x] Variables de entorno (requerimiento 2 de la letra), con `App.config` como respaldo
-- [x] Volúmenes bind para imágenes y comprobantes, accesibles desde el host (requerimientos 2 y 5)
-- [x] `init.sql` montado como inicialización de MySQL
-- [x] Probado end-to-end con Servidor + Cliente + MySQL juntos: comprobante visible en
-      `./data/comprobantes`, imagen visible en `./data/imagenes`, y los datos en MySQL persistiendo
-      entre reinicios de los contenedores
+**Configuración**: los archivos ya apuntan a `localhost` y no hay que cambiar nada. Para desactivar el webhook de
+pagos y probar el polling, se pone `WebhookPagosHabilitado` en `false` en `Servidor\appsettings.json` **y** en
+`ServidorPagos\appsettings.json`, y se reinician los dos.
+
+**Archivos que se generan**: las imágenes y los comprobantes de reserva quedan en `Servidor\Imagenes` y
+`Servidor\Comprobantes`; los comprobantes de venta, en `ServidorComprobantes\Comprobantes`.
+
+**Detener**: Ctrl+C en cada servidor, y `docker compose down` para MySQL y RabbitMQ.

@@ -1,0 +1,17 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY Common/Common.csproj Common/
+COPY ClienteAdmin/ClienteAdmin.csproj ClienteAdmin/
+RUN dotnet restore ClienteAdmin/ClienteAdmin.csproj
+
+COPY Common/ Common/
+COPY ClienteAdmin/ ClienteAdmin/
+COPY ServidorEstadisticas/Protos/estadisticas.proto ServidorEstadisticas/Protos/estadisticas.proto
+RUN dotnet publish ClienteAdmin/ClienteAdmin.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+WORKDIR /out
+COPY --from=build /app .
+
+ENTRYPOINT ["dotnet", "ClienteAdmin.dll"]

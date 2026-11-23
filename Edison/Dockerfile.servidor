@@ -1,19 +1,24 @@
-# Edison - Servidor
-FROM mcr.microsoft.com/dotnet/sdk:8.0
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY Common/Common.csproj Common/
 COPY Dominio/Dominio.csproj Dominio/
+COPY Mensajeria/Mensajeria.csproj Mensajeria/
 COPY Servidor/Servidor.csproj Servidor/
 RUN dotnet restore Servidor/Servidor.csproj
 
 COPY Common/ Common/
 COPY Dominio/ Dominio/
+COPY Mensajeria/ Mensajeria/
 COPY Servidor/ Servidor/
-RUN dotnet build Servidor/Servidor.csproj -c Release -o /out
+RUN dotnet publish Servidor/Servidor.csproj -c Release -o /app
 
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /out
+COPY --from=build /app .
+
 EXPOSE 6669
+EXPOSE 5000
 ENTRYPOINT ["dotnet", "Servidor.dll"]
 
 ENV IpServidor=0.0.0.0

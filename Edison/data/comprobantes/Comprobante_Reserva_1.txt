@@ -1,8 +1,0 @@
-COMPROBANTE DE RESERVA
-Reserva #1
-Usuario: Luca
-Modelo: Toyota Corolla
-Precio: 28500.00
-Fecha de entrega prometida: 2026-10-15
-Fecha de solicitud: 2026-09-15 10:30:00
-Fecha de confirmación: 2026-10-24 13:45:46
