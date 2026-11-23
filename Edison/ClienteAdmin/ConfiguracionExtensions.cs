@@ -2,9 +2,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace ClienteAdmin;
 
-// Copia local de Mensajeria.ConfiguracionExtensions.LeerObligatoria: ClienteAdmin no usa RabbitMQ,
-// asi que no tiene sentido depender de Mensajeria (que arrastra RabbitMQ.Client) solo por esta
-// funcion de una linea.
 public static class ConfiguracionExtensions
 {
     public static string LeerObligatoria(this IConfiguration configuracion, string clave)

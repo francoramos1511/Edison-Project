@@ -18,14 +18,12 @@ while (continuar)
 {
     Console.WriteLine();
     Console.WriteLine("=== Cliente administrativo EDISON ===");
-    Console.WriteLine("1. Ver estadisticas en vivo de un modelo (CA1)");
-    Console.WriteLine("2. Ver estadisticas generales (CA2)");
+    Console.WriteLine("1. Ver estadisticas en vivo de un modelo");
+    Console.WriteLine("2. Ver estadisticas generales");
     Console.WriteLine("3. Salir");
     Console.Write("Opcion: ");
     string? opcion = Console.ReadLine();
 
-    // null = fin de stdin (Ctrl+D, o contenedor sin stdin): no hay mas entrada posible, asi que se sale
-    // en vez de quedar en un loop infinito de "Opcion invalida".
     if (opcion is null)
         break;
 
@@ -113,13 +111,11 @@ static void ImprimirEstadisticaModelo(EstadisticaModeloResponse estadistica)
         $"ventas: {estadistica.CantidadVentasAcreditadas,-6} facturado: {estadistica.TotalFacturado:F2}");
 }
 
-// CA2: los dos filtros son opcionales. Si se dejan vacios, no se setean en el mensaje proto3 y el
-// servidor los trata como ausentes (HasModeloContiene/HasMinimoVentas en false).
 static FiltroGeneralesRequest PedirFiltrosGenerales()
 {
     FiltroGeneralesRequest filtro = new FiltroGeneralesRequest();
 
-    Console.Write("Filtrar por texto que contenga el modelo (vacio = sin filtro): ");
+    Console.Write("Filtrar por nombre del modelo (vacio = sin filtro):");
     string? modeloContiene = Console.ReadLine();
     if (!string.IsNullOrWhiteSpace(modeloContiene))
         filtro.ModeloContiene = modeloContiene;

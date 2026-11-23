@@ -35,17 +35,38 @@ public class RepositorioPagos(FabricaDeConexiones fabrica)
     public async Task<Pago?> RegistrarPagoAsync(int idReserva)
     {
         await using MySqlConnection conexion = await fabrica.AbrirConexionAsync();
-        await using MySqlCommand comando = conexion.CreateCommand();
-        comando.CommandText =
-            "INSERT INTO pagos (id_reserva, monto, estado, fecha) " +
-            "SELECT id_reserva, precio, 'Pendiente', UTC_TIMESTAMP() FROM reservas " +
-            "WHERE id_reserva = @idReserva AND estado = 'Confirmada' AND id_pago_acreditado IS NULL";
-        comando.Parameters.AddWithValue("@idReserva", idReserva);
+        await using MySqlTransaction transaccion = await conexion.BeginTransactionAsync();
 
-        if (await comando.ExecuteNonQueryAsync() == 0)
-            return null;
+        await using (MySqlCommand bloqueo = conexion.CreateCommand())
+        {
+            bloqueo.Transaction = transaccion;
+            bloqueo.CommandText = "SELECT id_reserva FROM reservas WHERE id_reserva = @idReserva FOR UPDATE";
+            bloqueo.Parameters.AddWithValue("@idReserva", idReserva);
+            await bloqueo.ExecuteScalarAsync();
+        }
 
-        return await ObtenerPagoAsync((int)comando.LastInsertedId);
+        int idPago;
+        await using (MySqlCommand comando = conexion.CreateCommand())
+        {
+            comando.Transaction = transaccion;
+            comando.CommandText =
+                "INSERT INTO pagos (id_reserva, monto, estado, fecha) " +
+                "SELECT id_reserva, precio, 'Pendiente', UTC_TIMESTAMP() FROM reservas " +
+                "WHERE id_reserva = @idReserva AND estado = 'Confirmada' AND id_pago_acreditado IS NULL " +
+                "AND NOT EXISTS (SELECT 1 FROM pagos WHERE id_reserva = @idReserva AND estado = 'Pendiente')";
+            comando.Parameters.AddWithValue("@idReserva", idReserva);
+
+            if (await comando.ExecuteNonQueryAsync() == 0)
+            {
+                await transaccion.RollbackAsync();
+                return null;
+            }
+
+            idPago = (int)comando.LastInsertedId;
+        }
+
+        await transaccion.CommitAsync();
+        return await ObtenerPagoAsync(idPago);
     }
 
     public async Task<Pago> ProcesarPagoAsync(int id, bool acreditar)

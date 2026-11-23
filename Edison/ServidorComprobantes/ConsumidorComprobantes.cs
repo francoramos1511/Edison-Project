@@ -35,8 +35,6 @@ public class ConsumidorComprobantes(IConnection conexion, GeneradorDeComprobante
         }
     }
 
-    // Si falta Modelo, descartamos el evento (JsonException) en vez de que ConsumidorBase lo
-    // reencole para siempre sin que nunca pueda generarse el comprobante.
     private static void ValidarModelo(string? modelo)
     {
         if (string.IsNullOrWhiteSpace(modelo))

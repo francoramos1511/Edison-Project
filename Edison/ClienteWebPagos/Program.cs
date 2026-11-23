@@ -19,65 +19,90 @@ while (continuar)
 {
     Console.WriteLine();
     Console.WriteLine("=== Cliente web de pagos EDISON ===");
-    Console.WriteLine("1. Login");
-    Console.WriteLine("2. Logout");
-    Console.WriteLine("3. Ver catalogo");
-    Console.WriteLine("4. Ver catalogo en tiempo real");
-    Console.WriteLine("5. Mis reservas");
-    Console.WriteLine("6. Pagar reserva");
-    Console.WriteLine("7. Mis pagos");
-    Console.WriteLine("8. Salir");
-    Console.Write("Opcion: ");
-    string? opcion = Console.ReadLine();
-
-    if (opcion is null)
-        break;
 
     try
     {
-        switch (opcion)
-        {
-            case "1":
-                await IniciarSesionAsync(cliente);
-                break;
-
-            case "2":
-                CerrarSesion(cliente);
-                break;
-
-            case "3":
-                await MostrarCatalogoAsync(cliente);
-                break;
-
-            case "4":
-                await SeguirCatalogoAsync(cliente);
-                break;
-
-            case "5":
-                await MostrarReservasAsync(cliente);
-                break;
-
-            case "6":
-                await PagarReservaAsync(cliente);
-                break;
-
-            case "7":
-                await MostrarPagosAsync(cliente);
-                break;
-
-            case "8":
-                continuar = false;
-                break;
-
-            default:
-                Console.WriteLine("Opcion invalida.");
-                break;
-        }
+        continuar = cliente.DefaultRequestHeaders.Authorization is null
+            ? await AtenderMenuSinSesionAsync(cliente)
+            : await AtenderMenuConSesionAsync(cliente);
     }
     catch (HttpRequestException e)
     {
         Console.WriteLine($"No se pudo comunicar con el servidor: {e.Message}");
     }
+}
+
+static async Task<bool> AtenderMenuSinSesionAsync(HttpClient cliente)
+{
+    Console.WriteLine("1. Login");
+    Console.WriteLine("2. Salir");
+    Console.Write("Opcion: ");
+
+    switch (Console.ReadLine())
+    {
+        case null:
+        case "2":
+            return false;
+
+        case "1":
+            await IniciarSesionAsync(cliente);
+            break;
+
+        default:
+            Console.WriteLine("Opcion invalida.");
+            break;
+    }
+
+    return true;
+}
+
+static async Task<bool> AtenderMenuConSesionAsync(HttpClient cliente)
+{
+    Console.WriteLine("1. Logout");
+    Console.WriteLine("2. Ver catalogo");
+    Console.WriteLine("3. Ver catalogo en tiempo real");
+    Console.WriteLine("4. Mis reservas");
+    Console.WriteLine("5. Pagar reserva");
+    Console.WriteLine("6. Mis pagos");
+    Console.WriteLine("7. Salir");
+    Console.Write("Opcion: ");
+
+    switch (Console.ReadLine())
+    {
+        case null:
+        case "7":
+            return false;
+
+        case "1":
+            CerrarSesion(cliente);
+            break;
+
+        case "2":
+            await MostrarCatalogoAsync(cliente);
+            break;
+
+        case "3":
+            await SeguirCatalogoAsync(cliente);
+            break;
+
+        case "4":
+            await MostrarReservasAsync(cliente);
+            break;
+
+        case "5":
+            await PagarReservaAsync(cliente);
+            break;
+
+        case "6":
+            await MostrarPagosAsync(cliente);
+            break;
+
+        default:
+            Console.WriteLine("Opcion invalida.");
+            break;
+    }
+
+    return true;
 }
 
 static async Task IniciarSesionAsync(HttpClient cliente)
@@ -110,20 +135,22 @@ static async Task IniciarSesionAsync(HttpClient cliente)
 
 static void CerrarSesion(HttpClient cliente)
 {
-    if (cliente.DefaultRequestHeaders.Authorization is null)
-    {
-        Console.WriteLine("No hay una sesion iniciada.");
-        return;
-    }
-
     cliente.DefaultRequestHeaders.Authorization = null;
     Console.WriteLine("Sesion cerrada.");
 }
 
 static async Task MostrarCatalogoAsync(HttpClient cliente)
 {
-    List<ModeloCatalogo> modelos = await cliente.GetFromJsonAsync<List<ModeloCatalogo>>("/api/modelos") ?? [];
+    ImprimirCatalogo(await ObtenerCatalogoAsync(cliente));
+}
 
+static async Task<List<ModeloCatalogo>> ObtenerCatalogoAsync(HttpClient cliente)
+{
+    return await cliente.GetFromJsonAsync<List<ModeloCatalogo>>("/api/modelos") ?? [];
+}
+
+static void ImprimirCatalogo(List<ModeloCatalogo> modelos)
+{
     if (modelos.Count == 0)
     {
         Console.WriteLine("No hay modelos en el catalogo.");
@@ -149,18 +176,62 @@ static async Task SeguirCatalogoAsync(HttpClient cliente)
         return;
     }
 
-    await MostrarCatalogoAsync(cliente);
-    Console.WriteLine("Mostrando cambios de precio y disponibilidad. Presione Enter para volver al menu.");
+    List<ModeloCatalogo> modelos = await ObtenerCatalogoAsync(cliente);
+    DibujarCatalogoEnVivo(modelos, null);
 
-    using CancellationTokenSource cts = new CancellationTokenSource();
-    Task recepcion = RecibirCambiosAsync(socket, cts.Token);
+    Task recepcion = RecibirCambiosAsync(socket, modelos);
 
     Console.ReadLine();
-    cts.Cancel();
+    await CerrarConexionAsync(socket);
     await recepcion;
 }
 
-static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken token)
+static void DibujarCatalogoEnVivo(List<ModeloCatalogo> modelos, string? ultimoCambio)
+{
+    if (!Console.IsOutputRedirected)
+        Console.Clear();
+
+    Console.WriteLine("=== Catalogo en tiempo real ===");
+    ImprimirCatalogo(modelos);
+    Console.WriteLine();
+    if (ultimoCambio is not null)
+        Console.WriteLine(ultimoCambio);
+    Console.WriteLine("Presione Enter para volver al menu.");
+}
+
+static void AplicarCambio(List<ModeloCatalogo> modelos, VehiculoModificado cambio)
+{
+    int indice = modelos.FindIndex(modelo => modelo.Modelo == cambio.Modelo);
+
+    if (cambio.Eliminado)
+    {
+        if (indice >= 0)
+            modelos.RemoveAt(indice);
+        return;
+    }
+
+    ModeloCatalogo actualizado = new ModeloCatalogo(cambio.Modelo, cambio.Precio, cambio.UnidadesDisponibles);
+    if (indice >= 0)
+        modelos[indice] = actualizado;
+    else
+        modelos.Add(actualizado);
+}
+
+static async Task CerrarConexionAsync(ClientWebSocket socket)
+{
+    if (socket.State != WebSocketState.Open)
+        return;
+
+    try
+    {
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Cliente cerrando", CancellationToken.None);
+    }
+    catch (WebSocketException)
+    {
+    }
+}
+
+static async Task RecibirCambiosAsync(ClientWebSocket socket, List<ModeloCatalogo> modelos)
 {
     JsonSerializerOptions opcionesJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
     byte[] buffer = new byte[4096];
@@ -173,10 +244,16 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
             WebSocketReceiveResult resultado;
             do
             {
-                resultado = await socket.ReceiveAsync(buffer, token);
+                resultado = await socket.ReceiveAsync(buffer, CancellationToken.None);
                 if (resultado.MessageType == WebSocketMessageType.Close)
                 {
-                    Console.WriteLine("El servidor cerro la conexion. Presione Enter para volver al menu.");
+                    if (socket.State == WebSocketState.CloseReceived)
+                    {
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Cierre recibido",
+                            CancellationToken.None);
+                        Console.WriteLine("El servidor cerro la conexion. Presione Enter para volver al menu.");
+                    }
+
                     return;
                 }
 
@@ -187,13 +264,11 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
             if (cambio is null)
                 continue;
 
-            Console.WriteLine(cambio.Eliminado
-                ? $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo} fue eliminado del catalogo"
-                : $"[{DateTime.Now:HH:mm:ss}] {cambio.Modelo}: precio {cambio.Precio:F2}, disponibles {cambio.UnidadesDisponibles}");
+            AplicarCambio(modelos, cambio);
+            DibujarCatalogoEnVivo(modelos, cambio.Eliminado
+                ? $"Ultimo cambio [{DateTime.Now:HH:mm:ss}]: {cambio.Modelo} fue eliminado del catalogo"
+                : $"Ultimo cambio [{DateTime.Now:HH:mm:ss}]: {cambio.Modelo} - precio {cambio.Precio:F2}, disponibles {cambio.UnidadesDisponibles}");
         }
-    }
-    catch (OperationCanceledException)
-    {
     }
     catch (WebSocketException e)
     {
@@ -203,9 +278,6 @@ static async Task RecibirCambiosAsync(ClientWebSocket socket, CancellationToken 
 
 static async Task MostrarReservasAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     using HttpResponseMessage respuesta = await cliente.GetAsync("/api/reservas");
     if (SesionVencida(cliente, respuesta))
         return;
@@ -226,9 +298,6 @@ static async Task MostrarReservasAsync(HttpClient cliente)
 
 static async Task PagarReservaAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     Console.Write("Numero de reserva a pagar: ");
     if (!int.TryParse(Console.ReadLine(), out int idReserva))
     {
@@ -264,9 +333,6 @@ static async Task PagarReservaAsync(HttpClient cliente)
 
 static async Task MostrarPagosAsync(HttpClient cliente)
 {
-    if (!HaySesion(cliente))
-        return;
-
     using HttpResponseMessage respuesta = await cliente.GetAsync("/api/pagos");
     if (SesionVencida(cliente, respuesta))
         return;
@@ -286,22 +352,13 @@ static async Task MostrarPagosAsync(HttpClient cliente)
             $"{pago.Id,-6} {pago.IdReserva,-8} {pago.Monto,12:F2} {pago.Estado,-12} {pago.Fecha:yyyy-MM-dd HH:mm:ss}");
 }
 
-static bool HaySesion(HttpClient cliente)
-{
-    if (cliente.DefaultRequestHeaders.Authorization is not null)
-        return true;
-
-    Console.WriteLine("Primero debe iniciar sesion (opcion 1).");
-    return false;
-}
-
 static bool SesionVencida(HttpClient cliente, HttpResponseMessage respuesta)
 {
     if (respuesta.StatusCode != HttpStatusCode.Unauthorized)
         return false;
 
     cliente.DefaultRequestHeaders.Authorization = null;
-    Console.WriteLine("La sesion vencio. Inicie sesion de nuevo (opcion 1).");
+    Console.WriteLine("La sesion vencio. Inicie sesion de nuevo.");
     return true;
 }
 
