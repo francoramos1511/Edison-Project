@@ -115,15 +115,26 @@ static FiltroGeneralesRequest PedirFiltrosGenerales()
 {
     FiltroGeneralesRequest filtro = new FiltroGeneralesRequest();
 
-    Console.Write("Filtrar por nombre del modelo (vacio = sin filtro):");
+    Console.Write("Filtrar por nombre del modelo (vacio = sin filtro): ");
     string? modeloContiene = Console.ReadLine();
     if (!string.IsNullOrWhiteSpace(modeloContiene))
         filtro.ModeloContiene = modeloContiene;
 
-    Console.Write("Filtrar por minimo de ventas acreditadas (vacio = sin filtro): ");
-    string? minimoVentasTexto = Console.ReadLine();
-    if (int.TryParse(minimoVentasTexto, out int minimoVentas))
-        filtro.MinimoVentas = minimoVentas;
+    while (true)
+    {
+        Console.Write("Filtrar por minimo de ventas acreditadas (vacio = sin filtro): ");
+        string? minimoVentasTexto = Console.ReadLine();
+        if (string.IsNullOrWhiteSpace(minimoVentasTexto))
+            break;
+
+        if (int.TryParse(minimoVentasTexto, out int minimoVentas) && minimoVentas >= 0)
+        {
+            filtro.MinimoVentas = minimoVentas;
+            break;
+        }
+
+        Console.WriteLine("El minimo de ventas debe ser un numero entero mayor o igual a 0.");
+    }
 
     return filtro;
 }
