@@ -69,3 +69,4 @@ nunit-*.xml
 
 # Imágenes que guarda el Servidor al correrlo sin Docker
 /Edison/Servidor/Imagenes/
+**/.idea/
